@@ -62,7 +62,10 @@ export default function StreetView({ plot, building, city, onLeave, onFailed }: 
   useEffect(() => scene?.show(finish, land === "built"), [scene, finish, land]);
 
   return (
-    <div className="absolute inset-0 z-30 bg-[#dfe5e6]/0 data-[open]:bg-[#dfe5e6]" data-open={scene ? "" : undefined}>
+    <div
+      className="absolute inset-0 z-30 bg-[#dfe5e6]/0 transition-colors duration-700 data-[open]:bg-[#dfe5e6]"
+      data-open={scene ? "" : undefined}
+    >
       <canvas
         ref={canvas}
         aria-label={`The street in front of ${plotTitle(plot)}`}

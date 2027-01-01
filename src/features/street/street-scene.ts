@@ -233,7 +233,9 @@ export class StreetScene {
 
   private redraw(shade = false) {
     if (shade) this.shadeAt.setX(Infinity);
-    if (!this.frame && !this.life.signal.aborted) this.frame = requestAnimationFrame((t) => this.draw(t));
+    // Nothing to look at until the sun is set: the first picture should already be the right one.
+    if (this.mirror && !this.frame && !this.life.signal.aborted)
+      this.frame = requestAnimationFrame((t) => this.draw(t));
   }
 
   private draw(now: number) {
