@@ -14,13 +14,14 @@ vi.mock("../plots/plot.service", () => ({ plotService: { list: vi.fn(), get: vi.
 const plot = (
   areaM2: number,
   buildableM2: number,
-  { name, rules } = DISTRICTS[0],
+  { name, rules, city } = DISTRICTS[0],
   metroM: number | null = null,
 ): PlotDetail => ({
   id: null,
   name: null,
   status: "drawn",
   district: name,
+  city,
   station: metroM ? "Business Bay" : null,
   buildable: null,
   geometry: {
@@ -50,6 +51,7 @@ const pagesOf = async (doc: Parameters<typeof renderToBuffer>[0]) =>
   (await renderToBuffer(doc)).toString("latin1").match(/\/Type \/Page\b/g)?.length;
 const point = (id: number): PlotPoint => ({
   id,
+  city: "dubai",
   name: id % 2 ? null : `Plot ${id}`,
   lng: 55.1,
   lat: 25.1,
@@ -97,6 +99,20 @@ describe("reports", () => {
       best = compare(p.site).best!;
     for (const use of ["hotel", "retail"] as Use[])
       expect(studyOf(p, use, same).best).toMatchObject({ use: best.use, landValue: best.landValue });
+  });
+});
+
+describe("riyals", () => {
+  const olaya = DISTRICTS.find((d) => d.id === "olaya")!;
+  it("never prints a dirham in a report on Saudi land", () => {
+    const study = studyOf(plot(6000, 5000, olaya), "offices", same);
+    const words = [study.conclusion, study.landValue, ...study.findings, ...assumptionsFor(study).flat()].join(" ");
+    expect(words).toContain("SAR");
+    expect(words).not.toContain("AED");
+  });
+  it("lists dirhams and riyals apart", async () => {
+    const plots = [point(1), { ...point(2), city: "riyadh" as const }, { ...point(4), city: "jeddah" as const }];
+    expect(await pagesOf(ShortlistReport({ meta, plots, filter: "Saved" }))).toBeGreaterThanOrEqual(3);
   });
 });
 

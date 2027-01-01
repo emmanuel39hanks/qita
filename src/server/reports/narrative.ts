@@ -2,12 +2,14 @@ import { breakEven, cashFlow, returns, scenarios, sensitivity } from "@/domain/a
 import { ASSUMPTIONS, compare, isNearMetro, tallestUseful, works, type Changes, type Use } from "@/domain/feasibility";
 import type { PlotDetail } from "@/domain/plots";
 import { describeChanges } from "@/shared/lib/describe-changes";
-import { aed, distance, m2, percent, signed, USE_LABEL } from "@/shared/lib/format";
+import { distance, m2, money, percent, signed, USE_LABEL } from "@/shared/lib/format";
 import { plotTitle } from "@/shared/lib/plot-title";
 
 /** Every figure and sentence a plot report needs, worked out once. Written by rules, not by AI, so the same plot always reads the same. */
 export function studyOf(plot: PlotDetail, use: Use, changes: Required<Changes>) {
   const { site } = plot;
+  const { currency } = site.rules;
+  const cash = (n: number) => money(n, currency);
   const { all, best } = compare(site, changes);
   const shown = all.find((r) => r.use === use)!;
   const grid = sensitivity(use, site, changes);
@@ -23,16 +25,16 @@ export function studyOf(plot: PlotDetail, use: Use, changes: Required<Changes>) 
   const conclusion = !best
     ? "No allowed use leaves any value for the land with these numbers."
     : isBest
-      ? `${name} is the highest and best use. It leaves ${aed(shown.landValue)} for the land, or ${aed(shown.landValuePerM2)} per m².`
+      ? `${name} is the highest and best use. It leaves ${cash(shown.landValue)} for the land, or ${cash(shown.landValuePerM2)} per m².`
       : !shown.allowed
-        ? `${shown.why} The highest and best use is ${USE_LABEL[best.use].toLowerCase()}, at ${aed(best.landValue)}.`
-        : `${name} would leave ${aed(shown.landValue)} for the land. The highest and best use is ${USE_LABEL[best.use].toLowerCase()}, at ${aed(best.landValue)}.`;
+        ? `${shown.why} The highest and best use is ${USE_LABEL[best.use].toLowerCase()}, at ${cash(best.landValue)}.`
+        : `${name} would leave ${cash(shown.landValue)} for the land. The highest and best use is ${USE_LABEL[best.use].toLowerCase()}, at ${cash(best.landValue)}.`;
 
   const findings = [
     feasible &&
       isBest &&
       second &&
-      `It beats ${USE_LABEL[second.use].toLowerCase()}, the next best use, by ${aed(shown.landValue - second.landValue)}.`,
+      `It beats ${USE_LABEL[second.use].toLowerCase()}, the next best use, by ${cash(shown.landValue - second.landValue)}.`,
     feasible && isBest && !second && "No other allowed use leaves value for the land.",
     isBest && `It stays the best use in ${stays} of the ${cells.length} price and cost mixes we tested.`,
     feasible &&
@@ -50,6 +52,8 @@ export function studyOf(plot: PlotDetail, use: Use, changes: Required<Changes>) 
   return {
     plot,
     site,
+    currency,
+    cash,
     use,
     name,
     title: plotTitle(plot),
@@ -59,7 +63,7 @@ export function studyOf(plot: PlotDetail, use: Use, changes: Required<Changes>) 
     shown,
     feasible,
     /** What to print as the answer. A use that is banned or loses money has no land value to offer. */
-    landValue: feasible ? aed(shown.landValue) : "None",
+    landValue: feasible ? cash(shown.landValue) : "None",
     yearly: feasible && flow.irr !== null ? percent(flow.irr, 1) : "None",
     conclusion,
     findings,
@@ -78,23 +82,24 @@ type Assumption = [label: string, value: string];
 export function assumptionsFor({ use, site, changes }: Study): Assumption[] {
   const A = ASSUMPTIONS;
   const { rules } = site;
+  const price = (n: number) => `${rules.currency} ${Math.round(n).toLocaleString("en-US")}`;
   const income: Record<Use, Assumption[]> = {
-    apartments: [["Sale price", `AED ${rules.homePrice.toLocaleString("en-US")} per m²`]],
+    apartments: [["Sale price", `${price(rules.homePrice)} per m²`]],
     offices: [
-      ["Rent", `AED ${rules.officeRent.toLocaleString("en-US")} per m² a year`],
+      ["Rent", `${price(rules.officeRent)} per m² a year`],
       ["Empty space", percent(A.officeVacancy)],
       ["Running costs", `${percent(A.officeRunning)} of rent`],
       ["Yield", percent(A.officeYield, 1)],
     ],
     hotel: [
-      ["Room rate", `AED ${rules.roomRate.toLocaleString("en-US")} a night`],
+      ["Room rate", `${price(rules.roomRate)} a night`],
       ["Occupancy", percent(A.occupancy)],
       ["Profit share of room income", percent(A.hotelProfitShare)],
       ["Area per room", m2(A.roomM2)],
       ["Yield", percent(A.hotelYield, 1)],
     ],
     retail: [
-      ["Rent", `AED ${rules.shopRent.toLocaleString("en-US")} per m² a year`],
+      ["Rent", `${price(rules.shopRent)} per m² a year`],
       ["Empty space", percent(A.shopVacancy)],
       ["Running costs", `${percent(A.shopRunning)} of rent`],
       ["Yield", percent(A.shopYield, 2)],
@@ -103,7 +108,7 @@ export function assumptionsFor({ use, site, changes }: Study): Assumption[] {
   return [
     ...income[use],
     ["Price change applied", signed(changes.price - 1)],
-    ["Build cost", `AED ${A.buildCost[use].toLocaleString("en-US")} per m²`],
+    ["Build cost", `${price(A.buildCost[use] * rules.costIndex)} per m²`],
     ["Cost change applied", signed(changes.cost - 1)],
     [
       "Height limit applied",

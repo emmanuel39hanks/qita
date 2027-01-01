@@ -12,9 +12,9 @@ const everyone = new RateLimit(600, DAY);
 export const POST = route(async (req) => {
   const caller = callerOf(req);
   perVisitor.check(caller);
-  const { question, plotId, changes } = await readBody(req, askSchema, "Ask a question of 3 to 300 characters.", 4000);
+  const { question, ...about } = await readBody(req, askSchema, "Ask a question of 3 to 300 characters.", 4000);
   // Counted after the checks above, so a bad request cannot use up the day for everyone.
   perVisitorDaily.check(caller);
   everyone.check("all");
-  return Response.json(await assistant.ask(question, plotId, changes));
+  return Response.json(await assistant.ask(question, about));
 });

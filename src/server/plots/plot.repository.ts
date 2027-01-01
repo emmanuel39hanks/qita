@@ -29,10 +29,12 @@ export type PlotPointRow = {
   metro_m: number | null;
   district_id: string;
 };
-type ShapeCheck = { valid: boolean; inside: boolean; area_m2: number };
+export type BuildableRow = Pick<PlotRow, "id" | "area_m2" | "buildable_m2" | "metro_m" | "district_id"> & {
+  buildable: Geometry;
+};
+type ShapeCheck = { valid: boolean; area_m2: number };
 
 const SHAPE = "select st_setsrid(st_geomfromgeojson($1), 4326) as geom";
-const DUBAI = "st_makeenvelope(54.85, 24.75, 55.65, 25.4, 4326)";
 
 export const plotRepository = {
   async findById(id: number): Promise<PlotRow | null> {
@@ -51,11 +53,17 @@ export const plotRepository = {
        from plots, lateral st_pointonsurface(geom) c order by land_value desc nulls last`,
     ),
 
+  listBuildable: () =>
+    query<BuildableRow>(
+      `select id, area_m2, buildable_m2, metro_m, district_id, st_asgeojson(buildable, 6)::json as buildable
+       from plots where best_use is not null and buildable_m2 > 0`,
+    ),
+
   async checkShape(shape: Polygon): Promise<ShapeCheck> {
     const [row] = await query<ShapeCheck>(
       `with g as (${SHAPE})
-       select st_isvalid(geom) as valid, st_within(st_envelope(geom), ${DUBAI}) as inside,
-              case when st_isvalid(geom) then st_area(st_transform(geom, 32640)) else 0 end as area_m2 from g`,
+       select st_isvalid(geom) as valid,
+              case when st_isvalid(geom) then st_area(st_transform(geom, utm_zone(geom))) else 0 end as area_m2 from g`,
       [JSON.stringify(shape)],
     );
     return row;

@@ -11,7 +11,9 @@ type Osm = {
   tags: Record<string, string>;
   geometry?: { lat: number; lon: number }[];
 };
-const read = (f: string): Osm[] => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), "utf8")).elements;
+const readOne = (f: string): Osm[] =>
+  JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), "utf8")).elements;
+const read = (...files: string[]) => files.flatMap(readOne);
 const english = (t: Record<string, string>) => t["name:en"] ?? (/^[\x20-\x7e]+$/.test(t.name ?? "") ? t.name : null);
 
 async function main() {
@@ -31,12 +33,17 @@ async function main() {
     `insert into stations select id, name, st_setsrid(st_point(lng, lat), 4326) from jsonb_to_recordset($1) as s(id bigint, name text, lng float8, lat float8)`,
     [
       JSON.stringify(
-        read("metro.json").map((s) => ({ id: s.id, name: english(s.tags) ?? "Metro station", lng: s.lon, lat: s.lat })),
+        read("metro.json", "metro-riyadh.json").map((s) => ({
+          id: s.id,
+          name: english(s.tags) ?? "Metro station",
+          lng: s.lon,
+          lat: s.lat,
+        })),
       ),
     ],
   );
 
-  const land = read("land.json").map((w) => ({
+  const land = read("land.json", "land-riyadh.json", "land-jeddah.json").map((w) => ({
     id: w.id,
     name: english(w.tags),
     status: w.tags.landuse,
@@ -76,7 +83,7 @@ async function main() {
   console.table(
     (
       await db.query(
-        "select best_use, count(*)::int, round(avg(land_value_m2)) as aed_m2, round(max(land_value)/1e6) as max_m from plots group by 1 order by 2 desc",
+        "select district_id, best_use, count(*)::int, round(avg(land_value_m2)) as value_m2, round(max(land_value)/1e6) as max_m from plots group by 1, 2 order by 1, 3 desc",
       )
     ).rows,
   );

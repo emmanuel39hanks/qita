@@ -1,4 +1,4 @@
-/** SAMPLE assumptions, in AED and square metres. After a change, run `pnpm db:seed`, because each plot is stored with its best use. */
+/** SAMPLE assumptions, in square metres. Build costs are in AED, and each city has an index that turns them into its own. After a change, run `pnpm db:seed`, because each plot is stored with its best use. */
 export const ASSUMPTIONS = {
   efficiency: { apartments: 0.82, offices: 0.8, hotel: 0.66, retail: 0.7 },
   buildCost: { apartments: 5200, offices: 5000, hotel: 8200, retail: 4600 },

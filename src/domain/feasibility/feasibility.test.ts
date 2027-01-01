@@ -7,6 +7,8 @@ const site: Site = {
   buildableM2: 700,
   metroM: null,
   rules: {
+    currency: "AED",
+    costIndex: 1,
     far: 3,
     maxFloors: 10,
     coverage: 0.5,

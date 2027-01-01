@@ -10,6 +10,7 @@ const plot = {
   id: 1,
   district: "Jumeirah Village",
   site: { areaM2: 2000, buildableM2: 1500, metroM: null, rules: getDistrict("jvc").rules },
+  city: "dubai",
 } as PlotDetail;
 const withReplies = (...replies: unknown[]) =>
   createAssistant({
@@ -20,22 +21,46 @@ const withReplies = (...replies: unknown[]) =>
 
 describe("assistant", () => {
   it("passes on a filter that matches the schema", async () => {
-    expect(await withReplies({ kind: "filter", filter: { minAreaM2: 5000 } }).ask("big plots")).toEqual({
-      kind: "filter",
+    expect(await withReplies({ kind: "show", show: { minAreaM2: 5000 } }).ask("big plots")).toEqual({
+      kind: "show",
       filter: { minAreaM2: 5000 },
+      skyline: null,
+      sun: null,
+      best: false,
     });
   });
-  it.each([{ sql: "drop table plots" }, { uses: ["casino"] }, { minAreaM2: -1 }, { district: "Mars" }, {}, null])(
-    "refuses the filter %j",
-    async (filter) => {
-      expect((await withReplies({ kind: "filter", filter }).ask("x")).kind).toBe("other");
-    },
-  );
+  it("moves the sun and the skyline, and fills in the hour when there is none", async () => {
+    const show = { city: "jeddah", skyline: "future", season: "june" };
+    expect(await withReplies({ kind: "show", show }).ask("jeddah in summer")).toMatchObject({
+      filter: { city: "jeddah" },
+      skyline: "future",
+      sun: { season: "june", hour: 16 },
+    });
+  });
+  it("tells the model what is on the map, so a person can narrow it", async () => {
+    const heard: string[] = [];
+    const model = { json: async ({ user }: { user: string }) => void heard.push(user), embed: async () => [0] };
+    const assistant = createAssistant({ model, findNotes: async () => notes, getPlot: async () => plot });
+    await assistant.ask("only near a metro", { showing: { city: "dubai", uses: ["hotel"] } });
+    await assistant.ask("hotels", { showing: { city: "dubai" } });
+    expect(heard).toEqual([expect.stringMatching(/NOW ON THE MAP[^]*hotel[^]*only near a metro/), "hotels"]);
+  });
+  it.each([
+    { sql: "drop table plots" },
+    { uses: ["casino"] },
+    { minAreaM2: -1 },
+    { district: "Mars" },
+    { sunHour: 99 },
+    {},
+    null,
+  ])("refuses to show %j", async (show) => {
+    expect((await withReplies({ kind: "show", show }).ask("x")).kind).toBe("other");
+  });
   it("answers with only the sources it was given", async () => {
     const r = await withReplies(
       { kind: "question" },
       { answer: "Hotels are not allowed here.", sources: ["hotel", "made-up"] },
-    ).ask("why no hotel", 1);
+    ).ask("why no hotel", { plotId: 1 });
     expect(r).toEqual({
       kind: "answer",
       text: "Hotels are not allowed here.",
@@ -45,7 +70,7 @@ describe("assistant", () => {
   it("replaces an answer that contains an invented number", async () => {
     const r = await withReplies({ kind: "question" }, { answer: "It would lose AED 99M.", sources: [] }).ask(
       "why no hotel",
-      1,
+      { plotId: 1 },
     );
     expect(r.kind === "answer" && r.text).toBe(notes[0].body);
   });

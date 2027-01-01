@@ -12,9 +12,15 @@ const plot: PlotPoint = {
   areaM2: 2000,
   metroM: 800,
   district: "Palm Jumeirah",
+  city: "dubai",
 };
 
 describe("matchesFilter", () => {
+  it("keeps to one city, which is not a filter to clear", () => {
+    expect(matchesFilter(plot, { city: "dubai" })).toBe(true);
+    expect(matchesFilter(plot, { city: "riyadh" })).toBe(false);
+    expect(isEmptyFilter({ city: "riyadh" })).toBe(true);
+  });
   it("matches everything when empty", () => {
     expect(matchesFilter(plot, {})).toBe(true);
     expect(isEmptyFilter({ uses: [], district: null })).toBe(true);

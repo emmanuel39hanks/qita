@@ -1,7 +1,8 @@
 import { G, Line, Path, Rect, Svg, Text, View } from "@react-pdf/renderer";
 import { STEPS, type CashFlow, type Cell } from "@/domain/appraisal";
+import type { Currency } from "@/domain/planning/cities";
 import { costLines, works, type Result, type Use } from "@/domain/feasibility";
-import { aed, aedShort, signed, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
+import { money, short, signed, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
 import { COST, INK, LINE, MUTED, s } from "../theme";
 
 export function UseBars({ results, shown }: { results: Result[]; shown: Use }) {
@@ -13,7 +14,11 @@ export function UseBars({ results, shown }: { results: Result[]; shown: Use }) {
           <View style={s.between}>
             <Text style={{ fontWeight: r.use === shown ? 600 : 400 }}>{USE_LABEL[r.use]}</Text>
             <Text style={{ fontWeight: r.use === shown ? 600 : 400, color: works(r) ? INK : MUTED }}>
-              {!r.allowed ? "Not allowed" : r.viable ? aed(r.landValue) : `${aed(r.landValue)}, loses money`}
+              {!r.allowed
+                ? "Not allowed"
+                : r.viable
+                  ? money(r.landValue, r.currency)
+                  : `${money(r.landValue, r.currency)}, loses money`}
             </Text>
           </View>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: LINE, marginTop: 3 }}>
@@ -78,7 +83,11 @@ export function Waterfall({ r, color }: { r: Result; color: string }) {
         {steps.map(([label, , size], i) => (
           <View key={label} style={{ width: gap, paddingHorizontal: 3 }}>
             <Text style={{ textAlign: "center", fontSize: 8.5, fontWeight: 600 }}>
-              {i === 0 ? aed(size) : i === steps.length - 1 ? aed(r.landValue) : aedShort(-size)}
+              {i === 0
+                ? money(size, r.currency)
+                : i === steps.length - 1
+                  ? money(r.landValue, r.currency)
+                  : short(-size)}
             </Text>
             <Text style={{ ...s.small, textAlign: "center", fontSize: 7.5, lineHeight: 1.3 }}>{label}</Text>
           </View>
@@ -125,7 +134,7 @@ export function CashChart({ flow, color }: { flow: CashFlow; color: string }) {
         </Svg>
         {[high, 0, low].map((v) => (
           <Text key={v} style={{ ...s.small, position: "absolute", left: 0, top: y(v) - 6, fontSize: 7.5 }}>
-            {v === 0 ? "0" : aedShort(v)}
+            {v === 0 ? "0" : short(v)}
           </Text>
         ))}
       </View>
@@ -165,11 +174,13 @@ const mix = (hex: string, share: number) =>
 
 /** Land value for 25 mixes of price and cost. Stronger colour means more value, red means the land is worth nothing. */
 export function SensitivityGrid({
+  currency,
   grid,
   color,
   use,
   compact = false,
 }: {
+  currency: Currency;
   grid: Cell[][];
   color: string;
   use: Use;
@@ -206,7 +217,7 @@ export function SensitivityGrid({
                 }}
               >
                 <Text style={{ textAlign: "center", fontWeight: base ? 600 : 500, fontSize: 9 }}>
-                  {aedShort(c.landValue)}
+                  {short(c.landValue)}
                   {c.bestUse !== use ? " *" : ""}
                 </Text>
               </View>
@@ -215,7 +226,7 @@ export function SensitivityGrid({
         </View>
       ))}
       <Text style={{ ...s.small, marginTop: 4 }}>
-        Land value in AED. The outlined box is the base case.{" "}
+        Land value in {currency}. The outlined box is the base case.{" "}
         {grid.flat().some((c) => c.bestUse !== use)
           ? "* Another use, or none, would be best at these numbers."
           : "The best use is the same in every box."}

@@ -2,6 +2,7 @@ import "server-only";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { REPORT_TITLE } from "@/contracts/report-kinds";
 import type { ReportRequest } from "@/contracts/reports";
+import { CITIES, type City } from "@/domain/planning/cities";
 import { matchesFilter } from "@/domain/plots";
 import { describeFilter } from "@/shared/lib/describe-filter";
 import { AppError } from "../http/errors";
@@ -13,15 +14,14 @@ import type { Meta } from "./parts/layout";
 
 const PLOT_DOCUMENT = { study: StudyReport, bank: BankReport, summary: SummaryReport } as const;
 
-/** Day in Dubai, for the date and the reference. */
-const day = (now: Date) => ({
-  date: now.toLocaleDateString("en-GB", { timeZone: "Asia/Dubai", day: "numeric", month: "long", year: "numeric" }),
-  stamp: now.toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" }).replaceAll("-", ""),
+/** Today where the land is, for the date and the reference. */
+const day = (now: Date, { timeZone }: City = CITIES.dubai) => ({
+  date: now.toLocaleDateString("en-GB", { timeZone, day: "numeric", month: "long", year: "numeric" }),
+  stamp: now.toLocaleDateString("en-CA", { timeZone }).replaceAll("-", ""),
 });
 
 export const reportService = {
   async create(req: ReportRequest, now = new Date()): Promise<{ file: string; pdf: Buffer }> {
-    const { date, stamp } = day(now);
     const report = REPORT_TITLE[req.kind].join(" ");
     const brand = checkBrand(req.brand, req.kind === "shortlist" ? null : req.picture);
     if (req.kind === "shortlist") {
@@ -32,6 +32,7 @@ export const reportService = {
         throw AppError.unusable(
           "No plots match, so there is nothing to put in the report. Clear a filter and try again.",
         );
+      const { date, stamp } = day(now, CITIES[plots[0].city]);
       const text = req.ids ? "" : describeFilter(req.filter);
       const meta: Meta = {
         brand,
@@ -52,6 +53,7 @@ export const reportService = {
       };
     }
     const plot = "id" in req.plot ? await plotService.get(req.plot.id) : await plotService.measure(req.plot.shape);
+    const { date, stamp } = day(now, CITIES[plot.city]);
     const study = studyOf(plot, req.use, req.changes);
     if (req.kind === "bank" && !study.feasible)
       throw AppError.unusable(

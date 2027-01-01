@@ -1,7 +1,7 @@
 /**
  * The money maths. Plain functions, no network, no AI, same input same answer.
  * It runs on the server when plots are loaded and in the browser when a slider
- * moves, so both always agree. All money is in AED, all areas in square metres.
+ * moves, so both always agree. Money is in the currency of the rules, areas in square metres.
  *
  * Method: residual land value. Work out what the finished building is worth,
  * take away every cost and the developer's margin, and what is left is the most
@@ -43,7 +43,7 @@ export function assess(use: Use, site: Site, changes: Changes = {}): Result {
 
   const value = sellableM2 * valuePerM2(use, rules, site.metroM, changes.price ?? 1);
   const highRise = 1 + Math.max(0, floors - A.highRiseFrom) * A.highRisePerFloor;
-  const buildCost = floorAreaM2 * A.buildCost[use] * (changes.cost ?? 1) * highRise;
+  const buildCost = floorAreaM2 * A.buildCost[use] * rules.costIndex * (changes.cost ?? 1) * highRise;
   const soft = buildCost * A.softCost;
   // A taller building takes longer. Half the debt is outstanding on average.
   const years = 1.5 + floors / 30;
@@ -56,6 +56,7 @@ export function assess(use: Use, site: Site, changes: Changes = {}): Result {
 
   return {
     use,
+    currency: rules.currency,
     allowed,
     viable,
     floors,

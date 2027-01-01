@@ -1,3 +1,5 @@
+import type { Currency } from "../planning/cities";
+
 export const USES = ["apartments", "offices", "hotel", "retail"] as const;
 export type Use = (typeof USES)[number];
 export const USE_LABEL: Record<Use, string> = {
@@ -13,10 +15,12 @@ export type Rules = {
   maxFloors: number;
   /** Share of the plot the building may cover. */
   coverage: number;
-  homePrice: number; // AED per m² sold
-  officeRent: number; // AED per m² a year
-  roomRate: number; // AED per night
-  shopRent: number; // AED per m² a year
+  /** What every amount here is in. */ currency: Currency;
+  /** Build cost against the base in `ASSUMPTIONS`. */ costIndex: number;
+  homePrice: number; // per m² sold
+  officeRent: number; // per m² a year
+  roomRate: number; // per night
+  shopRent: number; // per m² a year
   allowed: Use[];
 };
 
@@ -34,6 +38,7 @@ export type Changes = {
 
 export type Result = {
   use: Use;
+  /** What every amount here is in. */ currency: Currency;
   allowed: boolean;
   /** False when the land is worth nothing after costs. */
   viable: boolean;

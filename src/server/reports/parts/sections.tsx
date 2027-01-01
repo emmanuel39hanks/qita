@@ -1,7 +1,8 @@
 import { Text, View } from "@react-pdf/renderer";
 import { STUDY } from "@/domain/appraisal";
 import { ASSUMPTIONS, costLines } from "@/domain/feasibility";
-import { aed, distance, m2, percent, signed, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
+import { CITIES } from "@/domain/planning/cities";
+import { distance, m2, percent, signed, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
 import { assumptionsFor, type Study } from "../narrative";
 import { s } from "../theme";
 import { CashChart, SensitivityGrid, UseBars, Waterfall } from "./charts";
@@ -17,7 +18,7 @@ export const Summary = ({ meta, study: d }: P) => (
     <Facts
       items={[
         ["Land value", d.landValue],
-        ["Finished value", aed(d.shown.value)],
+        ["Finished value", d.cash(d.shown.value)],
         ["Floor area", m2(d.shown.floorAreaM2)],
         ["Floors", String(d.shown.floors)],
       ]}
@@ -120,7 +121,7 @@ export const TestsPage = ({ meta, study: d }: P) => {
           mark(r.floorAreaM2 > 0),
           mark(r.viable),
           mark(d.best?.use === r.use),
-          r.allowed ? aed(r.landValue) : "Not allowed",
+          r.allowed ? d.cash(r.landValue) : "Not allowed",
         ])}
       />
       <H2>Why</H2>
@@ -144,13 +145,19 @@ export const TestsPage = ({ meta, study: d }: P) => {
           { label: "Space that earns", width: 22, right: true },
           { label: "Finished value", width: 21, right: true },
         ]}
-        rows={d.all.map((r) => [USE_LABEL[r.use], String(r.floors), m2(r.floorAreaM2), m2(r.sellableM2), aed(r.value)])}
+        rows={d.all.map((r) => [
+          USE_LABEL[r.use],
+          String(r.floors),
+          m2(r.floorAreaM2),
+          m2(r.sellableM2),
+          d.cash(r.value),
+        ])}
       />
     </Sheet>
   );
 };
 
-export const AppraisalPage = ({ meta, study: { shown: r, name, site, feasible } }: P) => {
+export const AppraisalPage = ({ meta, study: { shown: r, name, site, feasible, currency } }: P) => {
   const line = (label: string, v: number) => [
     label,
     million(v),
@@ -171,9 +178,9 @@ export const AppraisalPage = ({ meta, study: { shown: r, name, site, feasible } 
         strongLast
         cols={[
           { label: "", width: 42 },
-          { label: "AED million", width: 20, right: true },
+          { label: `${currency} million`, width: 20, right: true },
           { label: "Share of value", width: 18, right: true },
-          { label: "AED per m² of land", width: 20, right: true },
+          { label: `${currency} per m² of land`, width: 20, right: true },
         ]}
         rows={[
           line("Finished value", r.value),
@@ -199,14 +206,14 @@ export const CashPage = ({ meta, study: d }: P) => (
     <Facts
       items={[
         ["Return a year (IRR)", d.yearly],
-        [`NPV at ${percent(STUDY.discountRate)}`, aed(d.flow.npv)],
+        [`NPV at ${percent(STUDY.discountRate)}`, d.cash(d.flow.npv)],
         ["Target profit on cost", percent(d.returns.profitOnCost, 1)],
-        ["Cash needed", aed(d.flow.peakFunding)],
+        ["Cash needed", d.cash(d.flow.peakFunding)],
       ]}
     />
     <H2>Money in and out</H2>
     <CashChart flow={d.flow} color={meta.brand.color} />
-    <H2>By quarter, AED million</H2>
+    <H2>By quarter, {d.currency} million</H2>
     <Table
       cols={[
         { label: "Quarter", width: 16 },
@@ -234,7 +241,7 @@ export const RiskPage = ({ meta, study: d }: P) => (
     title="What could change the answer"
     lead="Small changes in price or cost make bigger changes in land value, so one number is never enough."
   >
-    <SensitivityGrid grid={d.grid} color={meta.brand.color} use={d.use} />
+    <SensitivityGrid currency={d.currency} grid={d.grid} color={meta.brand.color} use={d.use} />
     <H2>Three views of the market</H2>
     <Table
       cols={[
@@ -248,7 +255,7 @@ export const RiskPage = ({ meta, study: d }: P) => (
         x.name,
         signed(x.price),
         signed(x.cost),
-        aed(x.result.landValue),
+        d.cash(x.result.landValue),
         x.bestUse ? USE_LABEL[x.bestUse] : "None",
       ])}
     />
@@ -288,11 +295,11 @@ export const BasisPage = ({ meta, study: d }: P) => (
             "Prepared by",
             `${meta.brand.company ? `${meta.brand.company}, using Qita` : "Qita"}. No accredited valuer has reviewed or signed it`,
           ],
-          ["Land studied", `${d.title}, ${d.plot.district}. Ownership was not checked`],
+          ["Land studied", `${d.title}, ${d.plot.district}, ${CITIES[d.plot.city].name}. Ownership was not checked`],
           ["Basis of value", "Residual land value to a typical developer, with no debts or limits on the land"],
           ["Approach", "Residual method, with a quarterly cash flow before loans as a cross-check"],
           ["Special assumption", "The sample planning rules apply and permits are granted without delay"],
-          ["Currency and date", `UAE dirham, ${meta.date}`],
+          ["Currency and date", `${CITIES[d.plot.city].currencyName}, ${meta.date}`],
           [
             "Plot shape",
             d.plot.id
@@ -331,8 +338,8 @@ export const LoanPage = ({ meta, study: d }: P) => (
   >
     <Facts
       items={[
-        ["Loan", aed(d.returns.loan)],
-        ["Own money", aed(d.returns.equity)],
+        ["Loan", d.cash(d.returns.loan)],
+        ["Own money", d.cash(d.returns.equity)],
         ["Loan to finished value", percent(d.returns.loanToValue)],
         ["Build time", `${d.shown.buildYears.toFixed(1)} years`],
       ]}
@@ -343,7 +350,7 @@ export const LoanPage = ({ meta, study: d }: P) => (
       items={[
         `The sale value could fall ${percent(d.returns.lenderCushion)} before it no longer repaid the loan and its interest.`,
         `The land price leaves the developer a target profit of ${percent(d.returns.profitOnCost, 1)} on total cost. The project returns ${d.yearly} a year before the loan.`,
-        `In the weak market view, prices ${signed(d.scenarios[0].price)} and cost ${signed(d.scenarios[0].cost)}, the land would be worth ${aed(d.scenarios[0].result.landValue)}.`,
+        `In the weak market view, prices ${signed(d.scenarios[0].price)} and cost ${signed(d.scenarios[0].cost)}, the land would be worth ${d.cash(d.scenarios[0].result.landValue)}.`,
         "The loan is repaid from one sale at completion. No earlier sales are counted.",
       ]}
     />
@@ -352,7 +359,7 @@ export const LoanPage = ({ meta, study: d }: P) => (
       strongLast
       cols={[
         { label: "Use of funds", width: 40 },
-        { label: "AED million", width: 20, right: true },
+        { label: `${d.currency} million`, width: 20, right: true },
         { label: "Bank", width: 20, right: true },
         { label: "Developer", width: 20, right: true },
       ]}
