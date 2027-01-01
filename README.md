@@ -1,21 +1,22 @@
 # Qita
 
-Click a piece of land in Dubai and see which building would leave the highest land value, and why. Qita is a demo built in January 2027. The name comes from the Arabic for plot.
+Click a piece of land in Dubai, Riyadh or Jeddah and see which building would leave the highest land value, and why. Qita is a demo built in January 2027. The name comes from the Arabic for plot.
 
-![Dubai map with price pills, a chart of plots by best use, and the most valuable plots](docs/screenshots/explore.png)
+![The map of Dubai, with land values, a search box and one bar of tools](docs/screenshots/explore.png)
 
-**Real:** plot shapes and metro stations, from OpenStreetMap contributors (ODbL).
-**Sample:** prices, build costs and planning rules. They are not market data, official zoning or advice, and the shapes are not land registry plots.
+**Real:** plot shapes, metro stations, streets, and the outlines and heights of buildings, from OpenStreetMap contributors (ODbL).
+**Sample:** prices, build costs and planning rules, in dirhams and riyals. They are not market data, official zoning or advice, and the shapes are not land registry plots.
 
 ## What it does
 
 | | |
 |---|---|
-| ![A plot with its best use and a 3D building](docs/screenshots/plot.png) **Open a plot.** Compare four uses, see the money, move the sliders. The numbers and the 3D building change at once. | ![Three report covers in the user's own colour](docs/screenshots/report.png) **Create a branded PDF.** A best use study, a bank pack, a one-page summary or a land shortlist, with your name, colour and logo. |
-| ![Three glass folders with a saved plot's card below](docs/screenshots/saved.png) **Save your work.** Folders hold plots, drawings and whole map views. Saved plots can be compared side by side. | ![85 plots found from a typed request](docs/screenshots/ask.png) **Ask in plain words.** A request becomes a checked filter. A question is answered from notes, with sources. |
-| ![Drawing a plot by clicking its corners](docs/screenshots/draw.png) **Draw a plot**, or open a GeoJSON file. PostGIS measures it the same way as the stored ones. | <img src="docs/screenshots/phone.png" alt="A plot open on a phone" width="220"> **Use it on a phone.** The card becomes a bottom sheet. |
+| ![A plot with its best use, and the reasons unfolded inside the same card](docs/screenshots/plot.png) **Open a plot.** Compare four uses, see the money, move the sliders. The numbers and the 3D building change at once. | ![A glass building from street level at sunset, with a choice of materials](docs/screenshots/street.png) **Drop in to the street.** Stand in front of the plot, build it, choose its material, and move the sun. |
+| ![A glass window with 18 offices near a metro, and their buildings](docs/screenshots/ask.png) **Ask in plain words.** The map answers while you type. Questions are answered from notes, with sources. | ![Photo cards for Dubai, Riyadh and Jeddah](docs/screenshots/places.png) **Switch city.** See each one as it is today, with every plot built, or as towers of land value. |
+| ![The view from a high floor, with the landmarks named](docs/screenshots/view.png) **Look out of a window** of a building that is not there yet, and see which landmarks are in view from which floor. | ![Three report covers in the user's own colour](docs/screenshots/report.png) **Create a branded PDF.** A best use study, a bank pack, a one-page summary or a land shortlist, with your name, colour and logo. |
+| ![Drawing a plot by clicking its corners](docs/screenshots/draw.png) **Draw a plot**, or open a GeoJSON file. PostGIS measures it the same way as the stored ones. | ![Three glass folders with a saved plot's card below](docs/screenshots/saved.png) **Save your work.** Folders hold plots, drawings and whole map views. Saved plots can be compared side by side. |
 
-The map also has zoom, 2D and 3D, north and full screen controls, a distance tool, and layers for best use, land value and metro distance.
+There is also a search for everything (`⌘K`), sun and shade for any hour, a distance tool, and map colours for best use, land value and metro distance. It works on a phone too.
 
 ![Five pages from a best use study](docs/screenshots/pages.png)
 
@@ -29,7 +30,7 @@ cd qita
 pnpm install
 cp .env.example .env.local   # already points at the local database
 pnpm db:up                   # Postgres with PostGIS and pgvector
-pnpm db:seed                 # loads 686 plots, the metro stations and the districts
+pnpm db:seed                 # loads 1,006 plots, the metro stations and the districts
 pnpm dev                     # http://localhost:3000
 ```
 
@@ -66,7 +67,7 @@ pnpm db:notes                # stores the planning notes with their embeddings
 ### Make it yours
 - **Prices, costs and rules per district:** [`districts.ts`](src/domain/planning/districts.ts).
 - **Building costs, rents and margins for all plots:** [`assumptions.ts`](src/domain/feasibility/assumptions.ts).
-- **Another city:** replace the two files in [`data/`](data), the districts, the metre-based coordinate system (32640) in [`schema.sql`](db/schema.sql) and [`plot.repository.ts`](src/server/plots/plot.repository.ts), and the map's first view in [`map-controller.ts`](src/features/map/map-controller.ts).
+- **Another city:** add it to [`cities.ts`](src/domain/planning/cities.ts) with its currency, time zone and first view, give it districts, and add its plots and stations to [`data/`](data). The database picks the right metre-based coordinate system by itself, for any place north of the equator.
 
 Run `pnpm db:seed` after any of these, because each plot is stored with its best use.
 
@@ -96,14 +97,15 @@ flowchart LR
 - **One class owns the map.** React passes plots and the open plot to [`MapController`](src/features/map/map-controller.ts) and never calls MapLibre itself. The map library can change without touching the screens.
 - **Two sources for the same plots.** Shapes come as vector tiles, because there are many corners and only some are on screen. Price pills come from a small GeoJSON list of points, because clusters must count every plot, including those off screen.
 - **Filters run on the map.** A filter changes which plot ids a layer shows. No tile is fetched again.
+- **Nothing is ever asked of a closed map.** MapLibre loses its layers when it closes or when the graphics card resets, so the controller says whether it is ready, and the screen asks first.
 - **3D from data.** The building is one `fill-extrusion` slab per floor, made from the buildable shape that PostGIS returned.
 - **No map key.** The base map is OpenFreeMap, recoloured in [`base-style.ts`](src/features/map/base-style.ts), with open terrain data for relief.
 
 ### PostGIS: measuring the land
-- **Two coordinate systems, on purpose.** Shapes are stored in degrees (EPSG:4326), which is what GeoJSON uses. Areas, setbacks and distances are measured in metres in UTM zone 40N (EPSG:32640). Measuring in degrees would give wrong areas.
+- **Two coordinate systems, on purpose.** Shapes are stored in degrees (EPSG:4326), which is what GeoJSON uses. Areas, setbacks and distances are measured in metres, in the UTM zone the plot lies in: 40N for Dubai, 38N for Riyadh and 37N for Jeddah. Measuring in degrees would give wrong areas.
 - **One function measures everything.** [`site_facts()`](db/schema.sql) returns area, buildable shape after a 5 m setback, district and nearest metro. Stored, drawn and uploaded plots all use it, so they cannot disagree.
 - **Nearest metro in two steps.** A GiST index finds the five closest stations quickly, in degrees. The exact distance in metres then picks one.
-- **The database checks shapes.** Crossed edges, shapes outside Dubai, and plots that are too small or too big are refused with a clear message.
+- **The database checks shapes.** Crossed edges, shapes outside the three cities, and plots that are too small or too big are refused with a clear message.
 
 ### Vector tiles: sending the shapes
 - **PostGIS makes the tiles.** `ST_TileEnvelope` gives the tile's bounds, `ST_AsMVTGeom` clips each shape and fits it to the tile, and `ST_AsMVT` packs the result. There is no separate tile server to run.
@@ -124,11 +126,19 @@ flowchart LR
   It is about 3.5 times faster, with similar quality. The one note it missed came sixth, so six are sent. It uses the same Google sign-in as the chat model, so there is no extra key.
 - **Changing the model means storing the notes again.** Vectors from two models cannot be compared. Run `pnpm db:notes`.
 
+### The street view: real shapes, drawn materials
+- **Its own library, loaded on demand.** [`features/street`](src/features/street) uses three.js, which only downloads when someone drops in.
+- **The same data as the map.** Streets, outlines and heights come from the vector tiles the map already uses. The new building has the footprint and the floors that the calculator chose.
+- **No texture files.** Glass, limestone, concrete, bronze, asphalt and sand are painted in code when the scene opens. Glass mirrors the street around it.
+- **It rests when you do.** A frame is only drawn when something moves.
+- **Honest about what is made up.** Materials, trees, cars and people are only there for scale, and the screen says so.
+
 ### The AI never does the maths
 - It sorts a request into a filter or a question, and writes a short answer. It never writes SQL.
+- Common requests never reach it. [`understand.ts`](src/features/assistant/understand.ts) reads them in the browser, so the map moves while you type, and only sends on what it does not know.
 - A filter must match a strict Zod schema, or it is dropped.
 - If an answer contains a number that is not in the facts we sent, the answer is thrown away and our own note is shown.
-- `pnpm eval` scores it with the real model. Latest result: 12 of 12, twice.
+- `pnpm eval` scores it with the real model. Latest result: 20 of 20.
 
 ### One calculator, two places
 The land value code is plain TypeScript with no framework. The server uses it to rank every plot. The browser uses the same code for the sliders, so they respond without a request.
@@ -140,7 +150,8 @@ The land value code is plain TypeScript with no framework. The server uses it to
 - **Every page says it uses sample prices and is not a valuation.**
 
 ### The interface: light glass, native parts
-- **One modal, with contents that change.** It is the browser's own `<dialog>`, which brings focus handling, Escape and the top layer. Going from saved plots to their report keeps the same window.
+- **Things grow out of what you clicked.** The search box, the city button and Ask AI each become their own window, and a plot card unfolds its reasons. Nothing appears from nowhere.
+- **Native windows.** They are the browser's own `<dialog>`, which brings focus handling, Escape and the top layer.
 - **Blur without slow maps.** Panning stays at 60 frames a second with the glass cards on screen, measured in Chrome on a Mac.
 - **Saved items stay in the browser.** There are no accounts. Stored data is checked when it is read, so an old or broken entry is dropped and the rest still loads.
 
@@ -158,7 +169,8 @@ src/
   domain/      Rules and maths. No framework, no network.
   contracts/   Request and response shapes, checked with Zod.
   server/      Errors and limits > services > repositories (the SQL), report pages, the AI provider
-  features/    map, plot, overview, assistant, reports, saved, and explorer, which connects them
+  features/    map, finder, assistant, places, plot, scene, street, overview, reports, saved,
+               and explorer, which connects them
   shared/      UI parts, hooks, formatting, API client
   app/         Thin pages and routes
 db/            Schema and site_facts()
@@ -171,10 +183,11 @@ Imports only point inward, towards `domain`. `pnpm lint` fails on any import tha
 - Metro distance is a straight line, not a walking route.
 - Limits are counted in memory, so each running copy of the app keeps its own count.
 - Saved items live in one browser. They do not follow you to another device.
+- Jeddah has no metro, so nothing there can be searched by metro distance.
 - The appraisal uses simple sample terms for the loan, sales and building time.
 
 ## Contributing
 Issues and pull requests are welcome. Run `pnpm check` first. The same checks run on GitHub, along with the setup steps above.
 
 ## Licence
-The code is under the [MIT licence](LICENSE). The map data is from OpenStreetMap contributors under the [ODbL](data/README.md). The report fonts, Inter and Noto Sans Arabic, are under the [Open Font License](src/server/reports/fonts).
+The code is under the [MIT licence](LICENSE). The map data is from OpenStreetMap contributors under the [ODbL](data/README.md). The city photos are by Mo Ismail, Md Amir Umar and dalya al on [Pexels](public/places/README.md). The report fonts, Inter and Noto Sans Arabic, are under the [Open Font License](src/server/reports/fonts).
