@@ -1,0 +1,20 @@
+# A local database for development. `pnpm db:up` starts it.
+services:
+  db:
+    build: ./db
+    environment:
+      POSTGRES_USER: qita
+      POSTGRES_PASSWORD: qita
+      POSTGRES_DB: qita
+    ports:
+      # Only this computer can reach it. 5433 leaves room for a Postgres you already run.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      # By address, because the image first starts a private server to set itself up.
+      test: pg_isready -h 127.0.0.1 -U qita -d qita
+      interval: 2s
+      retries: 30
+volumes:
+  data:

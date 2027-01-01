@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # The same steps as in the README, so they keep working for everyone.
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env.local
+      - run: pnpm db:up
+      - run: pnpm db:seed
+      - run: pnpm check
+      - run: pnpm build
+      - name: The app starts and serves plots
+        run: |
+          pnpm start &
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS http://localhost:3000/api/health
+          curl -fsS http://localhost:3000/api/plots | grep -q '"landValue"'

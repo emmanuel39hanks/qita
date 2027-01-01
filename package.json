@@ -2,26 +2,59 @@
   "name": "qita",
   "version": "0.1.0",
   "private": true,
+  "description": "Click a piece of land in Dubai and see which building would leave the highest land value, and why.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.9"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+    "start": "node --env-file-if-exists=.env.local .next/standalone/server.js",
+    "lint": "eslint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:seed": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/seed.ts",
+    "db:notes": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/embed-notes.ts",
+    "worker": "mkdir -p public/maplibre && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs public/maplibre/",
+    "predev": "pnpm worker",
+    "prebuild": "pnpm worker",
+    "postbuild": "cp -R public .next/standalone/ && cp -R .next/static .next/standalone/.next/",
+    "db:up": "docker compose up --build --detach --wait",
+    "db:down": "docker compose down",
+    "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test",
+    "eval": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/eval-assistant.ts"
   },
   "dependencies": {
+    "@react-pdf/renderer": "^4.9.2",
+    "@turf/turf": "^7.5.1",
+    "google-auth-library": "^11.4.1",
+    "lucide-react": "^1.98.0",
+    "maplibre-gl": "^6.23.1",
     "next": "16.5.3",
+    "pg": "^8.23.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "prettier": "^3.10.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "tsx": "^4.23.18",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@9.15.9"
+  "packageManager": "pnpm@9.15.9",
+  "type": "module"
 }

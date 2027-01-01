@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+data
+public
+.next
+.localdb
+.vercel
+*.md
