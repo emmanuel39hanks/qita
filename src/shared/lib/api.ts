@@ -1,7 +1,7 @@
-import type { Polygon } from "geojson";
-import type { AskReply } from "@/contracts/assistant";
+import type { FeatureCollection, Polygon } from "geojson";
+import type { z } from "zod";
+import type { AskReply, askSchema } from "@/contracts/assistant";
 import type { ReportRequest } from "@/contracts/reports";
-import type { Changes } from "@/domain/feasibility";
 import type { PlotDetail, PlotPoint, Station } from "@/domain/plots";
 
 /** An error with a message we can show as it is. */
@@ -33,17 +33,22 @@ async function report(req: ReportRequest): Promise<{ name: string; file: Blob }>
   };
 }
 
+/**
+ * Change this whenever the plots do. Browsers keep what they download for a while, and without it a new list of plots
+ * could meet an old list of buildings.
+ */
+const DATA = "v=5";
+
 /** Every call the browser makes to our backend. */
 export const api = {
-  plots: () => request<PlotPoint[]>("/api/plots"),
+  plots: () => request<PlotPoint[]>(`/api/plots?${DATA}`),
+  buildings: () => request<FeatureCollection>(`/api/buildings?${DATA}`),
   plot: (id: number) => request<PlotDetail>(`/api/plots/${id}`),
   measure: (shape: Polygon) => post<PlotDetail>("/api/measure", shape),
-  ask: (question: string, plotId: number | null, changes: Changes | null) =>
-    post<AskReply>("/api/ask", { question, plotId, changes }),
-  stations: () => request<Station[]>("/api/stations"),
+  ask: (body: z.input<typeof askSchema>) => post<AskReply>("/api/ask", body),
+  stations: () => request<Station[]>(`/api/stations?${DATA}`),
   report,
-  /** The number changes when the tile contents do, so browsers drop their saved copies. */
-  tiles: () => `${location.origin}/api/tiles/{z}/{x}/{y}?v=3`,
+  tiles: () => `${location.origin}/api/tiles/{z}/{x}/{y}?${DATA}`,
 };
 
 export const messageOf = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Try again.");

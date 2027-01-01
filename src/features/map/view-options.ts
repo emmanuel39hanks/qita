@@ -1,4 +1,5 @@
 import { ASSUMPTIONS } from "@/domain/feasibility";
+import type { Currency } from "@/domain/planning/cities";
 import type { PlotPoint } from "@/domain/plots";
 import { distance, METRO_COLOR, NO_USE_COLOR, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
 
@@ -30,8 +31,11 @@ export function plotColor(p: PlotPoint, colorBy: ColorBy): string {
   return value === null ? NO_USE_COLOR : steps.findLast((s) => value >= s.from)!.color;
 }
 
-export function legendFor(colorBy: ColorBy): { title: string; items: { color: string; label: string }[] } {
-  if (colorBy === "value") return { title: "Land value, AED per m²", items: VALUE_STEPS };
+export function legendFor(
+  colorBy: ColorBy,
+  currency: Currency,
+): { title: string; items: { color: string; label: string }[] } {
+  if (colorBy === "value") return { title: `Land value, ${currency} per m²`, items: VALUE_STEPS };
   if (colorBy === "metro") return { title: "Distance to the metro", items: METRO_STEPS };
   return {
     title: "Best use",

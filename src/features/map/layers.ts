@@ -3,6 +3,7 @@ import type { Feature } from "geojson";
 import { collection } from "@/shared/lib/geojson";
 import { INK } from "@/shared/lib/color";
 import { METRO_COLOR, NO_USE_COLOR, USE_COLOR } from "@/shared/lib/format";
+import { addCity } from "./city";
 import { METRO_STEPS, VALUE_STEPS, type ColorBy, type Step } from "./view-options";
 
 const byUse = [
@@ -53,6 +54,37 @@ export function addOverlays(map: MapLibre, tilesUrl: string) {
     { id: "plots-line", type: "line", ...plots, paint: { "line-color": byUse, "line-width": 1.4 } },
     firstLabel,
   );
+  // The outline of the open plot lies on the ground, so it goes in before anything that stands up.
+  map.addLayer(
+    {
+      id: "site-fill",
+      type: "fill",
+      source: "site",
+      filter: part("plot"),
+      paint: { "fill-color": INK, "fill-opacity": 0.1 },
+    },
+    firstLabel,
+  );
+  map.addLayer(
+    {
+      id: "site-line",
+      type: "line",
+      source: "site",
+      filter: part("plot"),
+      paint: { "line-color": INK, "line-width": 2.2 },
+    },
+    firstLabel,
+  );
+  map.addLayer(
+    {
+      id: "site-setback",
+      type: "line",
+      source: "site",
+      filter: part("buildable"),
+      paint: { "line-color": INK, "line-width": 1, "line-dasharray": [3, 2] },
+    },
+    firstLabel,
+  );
   const hidden = { visibility: "none" } as const;
   map.addLayer(
     {
@@ -74,6 +106,7 @@ export function addOverlays(map: MapLibre, tilesUrl: string) {
     },
     firstLabel,
   );
+  if (firstLabel) addCity(map, firstLabel);
   map.addLayer({
     id: "stations",
     type: "circle",
@@ -109,27 +142,6 @@ export function addOverlays(map: MapLibre, tilesUrl: string) {
     paint: { "circle-opacity": 0, "circle-radius": 1 },
   });
 
-  map.addLayer({
-    id: "site-fill",
-    type: "fill",
-    source: "site",
-    filter: part("plot"),
-    paint: { "fill-color": INK, "fill-opacity": 0.1 },
-  });
-  map.addLayer({
-    id: "site-line",
-    type: "line",
-    source: "site",
-    filter: part("plot"),
-    paint: { "line-color": INK, "line-width": 2.2 },
-  });
-  map.addLayer({
-    id: "site-setback",
-    type: "line",
-    source: "site",
-    filter: part("buildable"),
-    paint: { "line-color": INK, "line-width": 1, "line-dasharray": [3, 2] },
-  });
   map.addLayer({
     id: "site-building",
     type: "fill-extrusion",

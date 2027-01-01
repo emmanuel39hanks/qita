@@ -20,6 +20,7 @@ type Props = {
   leaving: boolean;
   notice: ReactNode;
   plots: { all: PlotPoint[]; visible: PlotPoint[]; filter: PlotFilter };
+  /** Only these plots go in the list report, when they were found by name. */ found: number[] | null;
   selected: PlotDetail | null;
   scenario: Scenario | null;
   saved: ReturnType<typeof useSaving>;
@@ -38,7 +39,7 @@ type Props = {
 const countOf = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 /** What is on the frost. One modal stays open while its contents change from one step to the next. */
-export function Dialogs({ dialog, leaving, notice, plots, selected, scenario, saved, onClose, ...rest }: Props) {
+export function Dialogs({ dialog, leaving, notice, plots, found, selected, scenario, saved, onClose, ...rest }: Props) {
   /** Going somewhere on the map closes the modal first. */
   const leave =
     <T extends unknown[]>(go: (...to: T) => void) =>
@@ -49,7 +50,9 @@ export function Dialogs({ dialog, leaving, notice, plots, selected, scenario, sa
   const intro = {
     saved: "Kept in this browser only",
     "plot-report": selected ? `${plotTitle(selected)}, ${selected.district}` : "",
-    "list-report": `The ${countOf(plots.visible.length, "plot")} on the map`,
+    "list-report": found
+      ? `The ${countOf(found.length, "plot")} you found`
+      : `The ${countOf(plots.visible.length, "plot")} on the map`,
     "saved-report": `Your ${countOf(saved.plots.length, "saved plot")}`,
   }[dialog];
   return (
@@ -85,7 +88,7 @@ export function Dialogs({ dialog, leaving, notice, plots, selected, scenario, sa
           onData={() => exportPlot(selected, scenario)}
         />
       )}
-      {dialog === "list-report" && <ShortlistReport filter={plots.filter} />}
+      {dialog === "list-report" && <ShortlistReport filter={plots.filter} ids={found ?? undefined} />}
       {dialog === "saved-report" && <ShortlistReport ids={saved.plots.map((p) => p.id)} />}
     </Modal>
   );

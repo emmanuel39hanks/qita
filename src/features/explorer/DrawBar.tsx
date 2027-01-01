@@ -3,7 +3,17 @@ import { distance, m2 } from "@/shared/lib/format";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 
-export function DrawBar({ kind, draft, onCancel }: { kind: DrawKind; draft: Draft; onCancel: () => void }) {
+export function DrawBar({
+  kind,
+  draft,
+  onCancel,
+  className,
+}: {
+  kind: DrawKind;
+  draft: Draft;
+  onCancel: () => void;
+  className: string;
+}) {
   const measuring = kind === "measure";
   const help = measuring
     ? draft.corners
@@ -18,7 +28,7 @@ export function DrawBar({ kind, draft, onCancel }: { kind: DrawKind; draft: Draf
   return (
     <Card
       role="status"
-      className="absolute inset-x-0 bottom-10 z-20 mx-auto flex w-max max-w-[92vw] items-center gap-4 py-2 pr-2 pl-5 text-sm"
+      className={`absolute z-20 flex w-max max-w-[92vw] items-center gap-4 py-2 pr-2 pl-5 text-sm ${className}`}
     >
       <span>{help}</span>
       {size && <span className="font-semibold tabular-nums">{size}</span>}

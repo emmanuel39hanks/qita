@@ -1,3 +1,4 @@
+import type { Currency } from "@/domain/planning/cities";
 import { ASSUMPTIONS } from "@/domain/feasibility";
 import { legendFor, type ColorBy, type ViewOptions } from "@/features/map/view-options";
 import { Dot } from "@/shared/ui/Dot";
@@ -14,17 +15,29 @@ const SWITCHES = [
   ["terrain", "Hills and terrain"],
 ] as const;
 
-export function LayersPanel({ view, onChange }: { view: ViewOptions; onChange: (v: ViewOptions) => void }) {
-  const legend = legendFor(view.colorBy);
+export function LayersPanel({
+  view,
+  currency,
+  hasMetro,
+  onChange,
+  className,
+}: {
+  currency: Currency;
+  hasMetro: boolean;
+  view: ViewOptions;
+  onChange: (v: ViewOptions) => void;
+  className: string;
+}) {
+  const legend = legendFor(view.colorBy, currency);
   return (
     <section
       aria-label="Map layers"
-      className="glass rise absolute top-[168px] left-[64px] z-20 w-[280px] p-4 shadow-card md:top-[152px] md:left-[92px]"
+      className={`rise z-20 w-[300px] rounded-[22px] bg-white p-4 shadow-sheet ${className}`}
     >
       <h2 className="mb-2 text-sm font-semibold">Colour plots by</h2>
       <Tabs
         label="Colour plots by"
-        tabs={COLOR_TABS}
+        tabs={COLOR_TABS.filter((t) => hasMetro || t.id !== "metro")}
         value={view.colorBy}
         onChange={(colorBy) => onChange({ ...view, colorBy })}
       />
@@ -38,7 +51,7 @@ export function LayersPanel({ view, onChange }: { view: ViewOptions; onChange: (
         ))}
       </ul>
       <div className="mt-3 border-t border-line pt-2">
-        {SWITCHES.map(([key, label]) => (
+        {SWITCHES.filter(([key]) => hasMetro || key !== "metro").map(([key, label]) => (
           <label key={key} className="flex cursor-pointer items-center justify-between py-1.5 text-[13.5px]">
             {label}
             <input

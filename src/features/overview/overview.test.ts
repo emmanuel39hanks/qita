@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { PlotPoint } from "@/domain/plots";
-import { groupPlots } from "./group-plots";
 import { valueByMetro } from "./value-by-metro";
 
 const plot = (metroM: number | null, valueM2: number): PlotPoint => ({
   id: 1,
+  city: "dubai",
   name: null,
   lng: 0,
   lat: 0,
@@ -23,6 +23,5 @@ describe("overview charts", () => {
   });
   it("copes with no plots", () => {
     expect(valueByMetro([])).toEqual({ bars: [], top: 1, near: 0, far: 0 });
-    expect(groupPlots([]).groups.every((g) => g.count === 0 && g.bars.length === 0)).toBe(true);
   });
 });

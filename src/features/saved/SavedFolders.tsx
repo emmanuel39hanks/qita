@@ -1,8 +1,9 @@
 import { FileText } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { CITIES, currencyOf } from "@/domain/planning/cities";
 import type { PlotPoint } from "@/domain/plots";
 import { describeFilter } from "@/shared/lib/describe-filter";
-import { aed, m2, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
+import { m2, money, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
 import { plotTitle } from "@/shared/lib/plot-title";
 import { Button } from "@/shared/ui/Button";
 import { Folder } from "@/shared/ui/Folder";
@@ -153,7 +154,10 @@ function entriesOf({ saved, points, onOpenPlot, onOpenDrawing, onOpenMap }: Prop
         id,
         picture,
         title: plotTitle(p ?? { id, name: null }),
-        note: p?.use && p.landValue !== null ? `${USE_LABEL[p.use]}, ${aed(p.landValue)}` : (p?.district ?? ""),
+        note:
+          p?.use && p.landValue !== null
+            ? `${USE_LABEL[p.use]}, ${money(p.landValue, currencyOf(p))}`
+            : (p?.district ?? ""),
         color: p?.use ? USE_COLOR[p.use] : undefined,
         open: () => onOpenPlot(id),
       };
@@ -168,7 +172,7 @@ function entriesOf({ saved, points, onOpenPlot, onOpenDrawing, onOpenMap }: Prop
     maps: saved.maps.map((m) => ({
       id: m.id,
       picture: m.picture,
-      title: describeFilter(m.filter) || "All plots",
+      title: [CITIES[m.filter.city ?? "dubai"].name, describeFilter(m.filter)].filter(Boolean).join(", "),
       note: `Coloured by ${COLORED_BY[m.view.colorBy]}${m.spot.pitch > 5 ? ", 3D" : ""}`,
       open: () => onOpenMap(m),
     })),

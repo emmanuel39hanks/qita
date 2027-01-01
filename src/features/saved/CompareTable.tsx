@@ -3,7 +3,7 @@ import { breakEven, cashFlow } from "@/domain/appraisal";
 import { compare, type Result } from "@/domain/feasibility";
 import type { PlotDetail } from "@/domain/plots";
 import { api } from "@/shared/lib/api";
-import { aed, distance, m2, percent, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
+import { distance, m2, money, percent, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
 import { plotTitle } from "@/shared/lib/plot-title";
 import { Dot } from "@/shared/ui/Dot";
 
@@ -27,12 +27,12 @@ const ROWS: Row[] = [
   },
   {
     label: "Land value",
-    show: ({ best }) => (best ? aed(best.landValue) : "None"),
+    show: ({ best }) => (best ? money(best.landValue, best.currency) : "None"),
     score: ({ best }) => best?.landValue ?? null,
   },
   {
     label: "Land value per m²",
-    show: ({ best }) => (best ? aed(best.landValuePerM2) : "None"),
+    show: ({ best }) => (best ? money(best.landValuePerM2, best.currency) : "None"),
     score: ({ best }) => best?.landValuePerM2 ?? null,
   },
   { label: "Plot area", show: ({ plot }) => m2(plot.site.areaM2), score: ({ plot }) => plot.site.areaM2 },
@@ -43,7 +43,7 @@ const ROWS: Row[] = [
     show: ({ plot }) => (plot.site.metroM === null ? "None near" : distance(plot.site.metroM)),
     score: ({ plot }) => (plot.site.metroM === null ? null : -plot.site.metroM),
   },
-  { label: "Cash needed", show: ({ best }) => (best ? aed(cashFlow(best).peakFunding) : "None") },
+  { label: "Cash needed", show: ({ best }) => (best ? money(cashFlow(best).peakFunding, best.currency) : "None") },
   {
     label: "Prices can fall by",
     show: ({ best }) => {

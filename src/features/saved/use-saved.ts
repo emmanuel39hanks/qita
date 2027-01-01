@@ -1,6 +1,7 @@
 import type { Polygon } from "geojson";
 import { MAX_SHORTLIST } from "@/contracts/report-kinds";
 import { USES } from "@/domain/feasibility";
+import { isCity } from "@/domain/planning/cities";
 import { DISTRICTS } from "@/domain/planning/districts";
 import type { PlotDetail, PlotFilter } from "@/domain/plots";
 import type { Spot } from "@/features/map/map-controller";
@@ -41,12 +42,13 @@ function readDrawing(x: unknown): SavedDrawing | null {
 const LIMITS = ["minAreaM2", "maxAreaM2", "maxMetroM", "minLandValue", "maxLandValue"] as const;
 /** Null when a value is one the filters would not understand. Fields they do not know are left out. */
 function readFilter(x: Loose): PlotFilter | null {
-  const { uses, district } = x;
+  const { uses, district, city } = x;
   const fine =
     (uses == null || (Array.isArray(uses) && uses.every((u) => USES.includes(u)))) &&
+    (city == null || isCity(city as string)) &&
     (district == null || DISTRICTS.some((d) => d.name === district)) &&
     LIMITS.every((key) => x[key] == null || isNumber(x[key]));
-  const known = ["uses", "district", ...LIMITS].filter((key) => x[key] != null);
+  const known = ["city", "uses", "district", ...LIMITS].filter((key) => x[key] != null);
   return fine ? Object.fromEntries(known.map((key) => [key, x[key]])) : null;
 }
 function readMap(x: unknown): SavedMap | null {

@@ -9,7 +9,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: Props<T
           type="button"
           aria-pressed={t.id === value}
           onClick={() => onChange(t.id)}
-          className={`flex-1 rounded-[9px] px-2 py-1.5 text-[13px] transition-colors ${t.id === value ? "bg-white font-medium shadow-sm" : "text-muted hover:text-ink"}`}
+          className={`flex-1 rounded-[9px] px-1.5 py-1.5 text-[13px] whitespace-nowrap transition-colors ${t.id === value ? "bg-white font-medium shadow-sm" : "text-muted hover:text-ink"}`}
         >
           {t.label}
         </button>

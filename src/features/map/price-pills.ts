@@ -1,8 +1,17 @@
 import { Marker, type GeoJSONSource, type Map as MapLibre } from "maplibre-gl";
 import type { Use } from "@/domain/feasibility";
-import { aed, USE_COLOR } from "@/shared/lib/format";
+import type { Currency } from "@/domain/planning/cities";
+import { money, USE_COLOR } from "@/shared/lib/format";
 
-type Props = { cluster?: boolean; cluster_id?: number; point_count?: number; id?: number; value?: number; use?: Use };
+type Props = {
+  cluster?: boolean;
+  cluster_id?: number;
+  point_count?: number;
+  id?: number;
+  value?: number;
+  currency: Currency;
+  use?: Use;
+};
 
 const EVERY_MS = 120;
 
@@ -37,7 +46,8 @@ export class PricePills {
   }
 
   private update = () => {
-    if (!this.map.isSourceLoaded("points")) return;
+    // Without this check, MapLibre reports an error when the map is closed or its graphics card is reset.
+    if (!this.map.getSource("points") || !this.map.isSourceLoaded("points")) return;
     if (this.old) {
       for (const pill of this.pills.values()) pill.remove();
       this.pills.clear();
@@ -68,7 +78,7 @@ export class PricePills {
     const el = document.createElement("button");
     el.type = "button";
     el.className = p.cluster ? "pill group" : "pill";
-    el.textContent = p.cluster ? `${p.point_count} plots` : p.value ? aed(p.value) : "No fit";
+    el.textContent = p.cluster ? `${p.point_count} plots` : p.value ? money(p.value, p.currency) : "No fit";
     if (p.use) el.style.setProperty("--dot", USE_COLOR[p.use]);
     el.onclick = (e) => {
       e.stopPropagation();

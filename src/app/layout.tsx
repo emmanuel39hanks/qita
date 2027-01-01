@@ -7,7 +7,8 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"], preload: fal
 
 export const metadata: Metadata = {
   title: "Qita, what is the best thing to build here?",
-  description: "Click a piece of land in Dubai and see which building would leave the highest land value, and why.",
+  description:
+    "Click a piece of land in Dubai, Riyadh or Jeddah and see which building would leave the highest land value, and why.",
 };
 export const viewport: Viewport = { themeColor: "#f4f5f2" };
 

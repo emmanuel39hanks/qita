@@ -1,123 +1,168 @@
-import { Bookmark, Building2, FileText, Train, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { Binoculars, Bookmark, ChevronUp, FileText, PersonStanding, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { works as worksFor } from "@/domain/feasibility";
 import type { PlotDetail, PlotStatus } from "@/domain/plots";
-import { aed, distance, m2, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
+import { BuildingDrawing } from "@/features/overview/BuildingDrawing";
+import { buildingFeature } from "@/shared/lib/building-shape";
+import { distance, m2, money, USE_COLOR, USE_LABEL } from "@/shared/lib/format";
 import { plotTitle } from "@/shared/lib/plot-title";
 import { Button } from "@/shared/ui/Button";
-import { GlassPanel } from "@/shared/ui/Card";
-import { Dot } from "@/shared/ui/Dot";
 import { Tabs } from "@/shared/ui/Tabs";
 import { MoneyTab } from "./MoneyTab";
 import type { Scenario } from "./use-scenario";
 import { UseComparison } from "./UseComparison";
 import { WhatIf } from "./WhatIf";
 
-const STATUS: Record<PlotStatus, string> = {
-  construction: "Building site",
-  brownfield: "Cleared land",
-  greenfield: "Undeveloped land",
-  drawn: "Your drawing",
+/** Reads on from the size of the plot, as in "4,200 m² of cleared land in Business Bay". */
+const LAND: Record<PlotStatus, string> = {
+  construction: "building site",
+  brownfield: "of cleared land",
+  greenfield: "of undeveloped land",
+  drawn: "drawn by you",
 };
 const TABS = [
   { id: "uses", label: "Uses" },
   { id: "money", label: "Money" },
   { id: "what-if", label: "What if?" },
 ] as const;
+const ink = (color: string) => `color-mix(in srgb, ${color} 80%, black)`;
+
 type Props = {
   plot: PlotDetail;
   scenario: Scenario;
   saved: boolean;
   onSave: () => void;
   onReport: () => void;
+  /** Stands at a window of the building. */ onLook: () => void;
+  /** Stands in the street in front of it. */ onDropIn: () => void;
+  /** Says how tall the card is about to be, so the map can keep the building in view. */
+  onResize: (px: number) => void;
   onClose: () => void;
 };
 
-export function PlotCard({ plot, scenario, saved, onSave, onReport, onClose }: Props) {
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("uses");
+/**
+ * The open plot, as one card that never leaves. "See why" unfolds the reasons inside it, and the line with the name
+ * and the land value rides up on top of them.
+ */
+export function PlotCard({ plot, scenario, onClose, onResize, ...act }: Props) {
+  const [open, setOpen] = useState(false);
+  const line = useRef<HTMLDivElement>(null);
+  const why = useRef<HTMLDivElement>(null);
+  const { shown, best, building } = scenario;
   const { site } = plot;
-  const { shown, best } = scenario;
-  const works = worksFor(shown);
+  const drawing = useMemo(
+    () =>
+      plot.buildable && building
+        ? buildingFeature(plot.buildable, plot.site.buildableM2, building.footprintM2, building)
+        : undefined,
+    [plot, building],
+  );
+  const toggle = () => {
+    onResize(line.current!.offsetHeight + (open ? 0 : why.current!.scrollHeight));
+    setOpen(!open);
+  };
+  const size = `${m2(site.areaM2)} ${LAND[plot.status]} in ${plot.district}`;
+
   return (
-    <GlassPanel
-      label="Plot details"
-      closeLabel="Close plot"
-      onClose={onClose}
-      className="absolute inset-x-2 bottom-2 h-[56dvh] md:inset-x-auto md:top-[178px] md:right-5 md:bottom-10 md:h-auto md:w-[400px]"
+    <section
+      aria-label="Plot details"
+      className="rise w-[min(780px,95vw)] overflow-hidden rounded-[24px] bg-white shadow-sheet"
     >
-      <header className="flex items-start justify-between gap-4 px-5 pt-10 pb-3.5">
-        <div className="min-w-0">
-          <h2 className="truncate text-[21px] font-semibold tracking-tight">{plotTitle(plot)}</h2>
-          <p className="text-[13px] text-muted">
-            {plot.district} · {STATUS[plot.status]}
+      <div ref={line} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3 pl-4 md:flex-nowrap">
+        <BuildingDrawing building={drawing} className="h-[76px] w-[104px] shrink-0 max-md:hidden" />
+        <div className="min-w-0 flex-1 basis-full md:basis-0">
+          <h2 className="truncate text-[17px] leading-tight font-semibold tracking-tight">{plotTitle(plot)}</h2>
+          <p className="truncate text-[13px] text-muted" title={size}>
+            {size}
+          </p>
+          <p className="mt-1 truncate text-[13.5px]">
+            {best?.use === shown.use ? "Best as " : "Shown as "}
+            <b className="font-semibold" style={{ color: ink(USE_COLOR[shown.use]) }}>
+              {USE_LABEL[shown.use].toLowerCase()}
+            </b>
+            , {shown.floors} floors
+            {site.metroM !== null && `, ${distance(site.metroM)} to ${plot.station ?? "the"} metro`}
           </p>
         </div>
-        <div className="shrink-0 text-right">
-          <p className="text-[13px] text-muted">Land value</p>
-          <p
-            className="text-[21px] font-semibold tracking-tight tabular-nums"
-            style={{ color: works ? USE_COLOR[shown.use] : undefined }}
-          >
-            {works ? aed(shown.landValue) : "None"}
-          </p>
-        </div>
-      </header>
-      <dl className="mx-5 grid grid-cols-3 divide-x divide-ink/10 border-y border-ink/10 py-3">
-        <Fact
-          icon={<Dot color={USE_COLOR[shown.use]} />}
-          value={USE_LABEL[shown.use]}
-          label={best?.use === shown.use ? "Best use" : "Shown use"}
-        />
-        <Fact icon={<Icon of={Building2} />} value={`${shown.floors} floors`} label={m2(site.areaM2)} />
-        <Fact
-          icon={<Icon of={Train} />}
-          value={site.metroM === null ? "None near" : distance(site.metroM)}
-          label={plot.station ?? "Metro"}
-        />
-      </dl>
-      <div className="px-5 pt-3.5">
-        <Tabs label="Plot details" tabs={[...TABS]} value={tab} onChange={setTab} />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-4">
-        {tab === "uses" && (
-          <UseComparison
-            results={scenario.results}
-            best={best?.use ?? null}
-            shown={shown.use}
-            onPick={scenario.setUse}
-          />
-        )}
-        {tab === "money" && <MoneyTab result={shown} />}
-        {tab === "what-if" && <WhatIf plot={plot} scenario={scenario} />}
-        <p className="mt-3 text-xs leading-relaxed text-muted">
-          Sample prices, costs and rules. Shapes are not official land registry plots.
+        <p className="md:text-right">
+          <span className="block text-[12.5px] text-muted">Land value</span>
+          <span className="text-[21px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums">
+            {worksFor(shown) ? money(shown.landValue, shown.currency) : "None"}
+          </span>
         </p>
+        <span className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="why"
+            onClick={toggle}
+            className={`flex h-10 w-[106px] items-center justify-center gap-1.5 rounded-[13px] pr-1 text-sm font-medium transition-[background-color,color,scale] duration-200 active:scale-95 ${open ? "bg-ink/6 hover:bg-ink/10" : "bg-brand text-white hover:bg-[#184a3c]"}`}
+          >
+            <ChevronUp size={17} className={`transition-transform duration-300 ${open ? "rotate-180" : ""}`} />
+            {open ? "Less" : "See why"}
+          </button>
+          <button
+            type="button"
+            aria-label="Close plot"
+            onClick={onClose}
+            className="grid size-10 place-items-center rounded-[13px] hover:bg-ink/6"
+          >
+            <X size={18} />
+          </button>
+        </span>
       </div>
-      <footer className="flex gap-2 border-t border-ink/10 p-3">
-        <Button tone="quiet" onClick={onSave}>
-          <Bookmark size={16} fill={saved ? "currentColor" : "none"} />
-          {saved ? "Saved" : "Save"}
-        </Button>
-        <Button tone="solid" className="flex-1" onClick={onReport}>
-          <FileText size={16} />
-          Create report
-        </Button>
-      </footer>
-    </GlassPanel>
+      <div id="why" className="unfold" data-open={open || undefined} inert={!open}>
+        <div ref={why} className="min-h-0 overflow-hidden">
+          <Why plot={plot} scenario={scenario} {...act} />
+        </div>
+      </div>
+    </section>
   );
 }
 
-const Icon = ({ of: Shape }: { of: LucideIcon }) => <Shape size={14} className="shrink-0" aria-hidden />;
-function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+/** Every tab has the same height, so the card stays still while someone moves between them. */
+function Why({ plot, scenario, saved, onSave, onReport, onLook, onDropIn }: Omit<Props, "onClose" | "onResize">) {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("uses");
+  const { shown, best, results } = scenario;
   return (
-    <div className="flex min-w-0 flex-col-reverse px-3 first:pl-0 last:pr-0">
-      <dt className="mt-0.5 truncate text-[12.5px] text-muted" title={label}>
-        {label}
-      </dt>
-      <dd className="flex items-center gap-1.5 text-[13.5px] font-medium whitespace-nowrap tabular-nums">
-        {icon}
-        {value}
-      </dd>
+    <div className="border-t border-ink/8 px-5 pt-4 pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="w-[290px] max-md:w-full">
+          <Tabs label="Plot details" tabs={[...TABS]} value={tab} onChange={setTab} />
+        </div>
+        <div className="flex gap-2 max-md:w-full max-md:gap-1.5 max-md:*:flex-1 max-md:*:px-1 max-md:[&_svg]:hidden">
+          <Button tone="quiet" className="h-10 px-3.5" onClick={onSave}>
+            <Bookmark size={16} fill={saved ? "currentColor" : "none"} />
+            {saved ? "Saved" : "Save"}
+          </Button>
+          {scenario.building && (
+            <Button tone="quiet" className="h-10 px-3.5" onClick={onLook}>
+              <Binoculars size={16} />
+              See view
+            </Button>
+          )}
+          {scenario.building && (
+            <Button tone="quiet" className="h-10 px-3.5" onClick={onDropIn}>
+              <PersonStanding size={17} />
+              Drop in
+            </Button>
+          )}
+          <Button tone="solid" className="h-10 px-3.5" onClick={onReport}>
+            <FileText size={16} />
+            Report
+          </Button>
+        </div>
+      </div>
+      <div className="mt-4 h-[212px] overflow-y-auto overscroll-contain max-md:h-[36dvh]">
+        {tab === "uses" && (
+          <UseComparison results={results} best={best?.use ?? null} shown={shown.use} onPick={scenario.setUse} />
+        )}
+        {tab === "money" && <MoneyTab result={shown} />}
+        {tab === "what-if" && <WhatIf plot={plot} scenario={scenario} />}
+      </div>
+      <p className="mt-3 text-xs text-muted">
+        Sample prices, costs and rules. Shapes are not official land registry plots.
+      </p>
     </div>
   );
 }

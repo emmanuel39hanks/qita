@@ -92,7 +92,7 @@ export function Dropdown<T extends string | number>({
           id={menu}
           role="menu"
           aria-label={label}
-          className="glass rise absolute top-[calc(100%+6px)] left-0 z-40 max-h-[320px] min-w-[210px] overflow-y-auto p-1.5 shadow-card"
+          className="rise absolute rounded-[18px] bg-white top-[calc(100%+6px)] left-0 z-40 max-h-[320px] min-w-[210px] overflow-y-auto p-1.5 shadow-card"
         >
           <button
             type="button"
