@@ -69,6 +69,8 @@ const around = (x: number, y: number, height: number): Area => ({
   height,
 });
 const WIDE = 768;
+/** How tall a plot looks on the tilted map, next to the flat one. Leaves room for the building on it. */
+const LOOKS_SHORTER = 0.66;
 const CAPTURE_MS = 2500;
 
 /**
@@ -444,7 +446,26 @@ export class MapController {
     const box = this.map.getContainer();
     const narrow = { top: 130, bottom: box.clientHeight * 0.58, left: 40, right: 40 };
     const padding = roomFor({ ...ROOM.plot, ...room }, box, narrow);
-    this.map.fitBounds(bounds, { pitch: 56, bearing: -22, maxZoom: 17, duration: this.time(ms), padding });
+    const bearing = -22;
+    // The camera is worked out as if the map were flat. Tilted, a plot looks shorter, and sits lower than asked:
+    // so it gets more height to fit into, and is then placed by its middle. Otherwise it ends up behind the card.
+    const open = (box.clientHeight - padding.top! - padding.bottom!) / LOOKS_SHORTER;
+    const spare = Math.max(0, (box.clientHeight - open) / 2);
+    const fit = this.map.cameraForBounds(bounds, {
+      bearing,
+      maxZoom: 17,
+      padding: { ...padding, top: spare, bottom: spare },
+    });
+    if (!fit) return;
+    const offset: [number, number] = [(padding.left! - padding.right!) / 2, (padding.top! - padding.bottom!) / 2];
+    this.map.flyTo({
+      center: bounds.getCenter(),
+      zoom: fit.zoom,
+      pitch: 56,
+      bearing,
+      offset,
+      duration: this.time(ms),
+    });
   }
 
   private time = (ms: number) => (matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms);
