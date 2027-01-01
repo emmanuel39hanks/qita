@@ -14,8 +14,8 @@ import { ASSUMPTIONS, type Building } from "@/domain/feasibility";
 import { currencyOf, type City as Town } from "@/domain/planning/cities";
 import type { PlotDetail, PlotPoint, Station } from "@/domain/plots";
 import { loadBaseStyle, parkColor, reliefColors, TERRAIN_LAYERS, type Land } from "./base-style";
-import { FLOOR_M, footprint } from "@/shared/lib/building-shape";
-import { buildingSlabs } from "./building";
+import { footprint } from "@/shared/lib/building-shape";
+import { buildingOn } from "./building";
 import { DrawTool, type Draft, type DrawKind } from "./draw-tool";
 import { busiest } from "./busiest";
 import { City, outline, type Scene } from "./city";
@@ -311,9 +311,7 @@ export class MapController {
   }
 
   showBuilding(plot: PlotDetail | null, building: Building | null) {
-    const slabs = plot && building ? buildingSlabs(plot, building) : [];
-    setOverlay(this.map, "building", slabs);
-    this.city.setOpen(plot?.id ?? null, slabs[0]?.geometry ?? null, slabs.length * FLOOR_M);
+    this.city.setOpen(plot?.id ?? null, plot && building ? buildingOn(plot, building) : null);
   }
 
   showStations(stations: Station[]) {

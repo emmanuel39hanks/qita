@@ -11,7 +11,7 @@ import {
   type Material,
 } from "three";
 import { PARAPET_M, type Facade } from "./facade";
-import { aside, tidy, way, type Point, type Spot } from "./shapes";
+import { aside, tidy, way, type Point, type Spot } from "@/shared/lib/shapes";
 
 export type Tint = [red: number, green: number, blue: number];
 

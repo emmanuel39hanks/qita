@@ -2,7 +2,7 @@ import { VectorTile, type VectorTileFeature } from "@mapbox/vector-tile";
 import type { Position } from "geojson";
 import { PbfReader } from "pbf";
 import { flatten } from "@/features/map/sight";
-import { area, middle, type Point } from "./shapes";
+import { area, middle, type Point } from "@/shared/lib/shapes";
 
 const TILE_LIST = "https://tiles.openfreemap.org/planet";
 /** The closest zoom with its own tiles. They hold every building and street. */

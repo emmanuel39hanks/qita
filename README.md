@@ -98,7 +98,8 @@ flowchart LR
 - **Two sources for the same plots.** Shapes come as vector tiles, because there are many corners and only some are on screen. Price pills come from a small GeoJSON list of points, because clusters must count every plot, including those off screen.
 - **Filters run on the map.** A filter changes which plot ids a layer shows. No tile is fetched again.
 - **Nothing is ever asked of a closed map.** MapLibre loses its layers when it closes or when the graphics card resets, so the controller says whether it is ready, and the screen asks first.
-- **3D from data.** The building is one `fill-extrusion` slab per floor, made from the buildable shape that PostGIS returned.
+- **3D from data.** A simulated building is the buildable shape that PostGIS returned, raised by the floors that the calculator chose.
+- **Walls with windows, drawn by one shader.** MapLibre can only paint flat colours or repeat a picture, so the simulated buildings have [a layer of their own](src/features/map/buildings.ts). It adds roof edges and roof plant to each shape, and [a small shader](src/features/map/facades.ts) draws the floors, windows and balconies in metres. Offices are glass, apartments concrete, hotels limestone and shops bronze. The roof keeps the colour of the best use, so the key still reads from above. All 686 buildings in Dubai take two draw calls, and the map moves as smoothly as with the plain blocks they replaced.
 - **No map key.** The base map is OpenFreeMap, recoloured in [`base-style.ts`](src/features/map/base-style.ts), with open terrain data for relief.
 
 ### PostGIS: measuring the land

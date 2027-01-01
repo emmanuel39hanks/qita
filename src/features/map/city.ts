@@ -2,8 +2,7 @@ import type { Feature, Geometry, Position } from "geojson";
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibre } from "maplibre-gl";
 import { CITIES, cityAt } from "@/domain/planning/cities";
 import { collection } from "@/shared/lib/geojson";
-import { NO_USE_COLOR, USE_COLOR } from "@/shared/lib/format";
-import { floorSlabs } from "@/shared/lib/building-shape";
+import { Buildings } from "./buildings";
 import { makeRoom, siteOf, type Standing } from "./make-room";
 import { LOWEST_SUN, shadowOf } from "./shadows";
 import type { Block } from "./sight";
@@ -21,13 +20,6 @@ const CITY_FROM = 13;
 const SHADE_FROM = 14;
 const MOST_BLOCKS = 2500;
 
-const byUse = [
-  "match",
-  ["get", "use"],
-  ...Object.entries(USE_COLOR).flat(),
-  NO_USE_COLOR,
-] as unknown as ExpressionSpecification;
-const SOLID = 0.94;
 const CLEAR_MS = 150;
 const IN_3D: FilterSpecification = ["!=", ["get", "hide_3d"], true];
 const grow = (height: unknown) =>
@@ -63,16 +55,16 @@ export function addCity(map: MapLibre, before?: string) {
   map.addLayer({ id: "city-rest", source: "city-rest", ...standing }, before);
   map.addLayer(
     {
+      // Only here to be clicked. What you see of these buildings is drawn by `Buildings`, which cannot be asked
+      // what is under the mouse.
       id: "future",
       type: "fill-extrusion",
       source: "future",
       minzoom: CITY_FROM - 1,
       layout: none,
       paint: {
-        "fill-extrusion-color": byUse,
-        "fill-extrusion-base": ["get", "base"],
         "fill-extrusion-height": ["get", "top"],
-        "fill-extrusion-opacity": SOLID,
+        "fill-extrusion-opacity": 0,
       },
     },
     before,
@@ -118,8 +110,13 @@ export class City {
   private open: Block | null = null;
   private busy = false;
   private flat = false;
+  private built = new Buildings("future-walls", CITY_FROM - 1);
+  private openBuilding = new Buildings("site-building");
 
   constructor(private map: MapLibre) {
+    this.addBuildings();
+    // MapLibre brings its own layers back after the graphics card was reset, but not these.
+    map.on("webglcontextrestored", () => map.once("style.load", () => this.addBuildings()));
     map.on("pitchend", () => this.refresh());
     map.on("moveend", () => this.shade());
     map.on("idle", () => {
@@ -136,10 +133,13 @@ export class City {
   private future: Feature[] = [];
   setFuture(features: Feature[]) {
     this.future = features;
-    const slabs = features.flatMap(({ id, geometry, properties }) =>
-      floorSlabs(geometry, { use: properties?.use, floors: properties?.floors ?? 0 }, Number(id)),
-    );
-    this.map.getSource<GeoJSONSource>("future")?.setData(collection(slabs));
+    this.map.getSource<GeoJSONSource>("future")?.setData(collection(features));
+    this.built.set(features);
+  }
+
+  private addBuildings() {
+    this.map.addLayer(this.built, "value-bars");
+    this.map.addLayer(this.openBuilding, "draft-fill");
   }
 
   /** Filters apply to the buildings as well as to the plots. */
@@ -148,10 +148,11 @@ export class City {
     this.refilter();
   }
 
-  /** The open plot has its own building, drawn floor by floor, so the plain block steps aside. */
-  setOpen(id: number | null, geometry: Geometry | null, top: number) {
+  /** The open plot has its own building, which changes with every choice on the card, so the first one steps aside. */
+  setOpen(id: number | null, building: Feature | null) {
     this.openId = id;
-    this.open = geometry ? { rings: outline(geometry), top } : null;
+    this.open = building && { rings: outline(building.geometry), top: Number(building.properties?.top) };
+    this.openBuilding.set(building ? [building] : []);
     this.refilter();
     this.clearSites();
     this.shade(true);
@@ -184,11 +185,12 @@ export class City {
     const { skyline } = this.scene;
     const raised = !this.flat && (this.map.getPitch() > 5 || skyline !== "today" || this.scene.sun !== null);
     for (const id of ["city", "city-rest"]) this.visible(id, raised && skyline !== "value");
-    this.visible("future", skyline === "future" && !this.flat);
+    for (const id of ["future", "future-walls"]) this.visible(id, skyline === "future" && !this.flat);
     // The simulated building says what the plot could hold, so the coloured plot under it would say it twice.
     for (const id of PLOT_LAYERS) this.visible(id, skyline !== "future" || this.flat);
     this.visible("value-bars", skyline === "value" && !this.flat);
     const sun = this.sun();
+    for (const buildings of [this.built, this.openBuilding]) buildings.setSun(sun);
     this.map.setLight(
       sun && sun.altitude > 0
         ? { anchor: "map", position: [1.3, sun.azimuth, 90 - sun.altitude], intensity: 0.3, color: "#ffffff" }
@@ -295,6 +297,8 @@ export class City {
   private refilter() {
     const ids = this.only?.filter((id) => id !== this.openId) ?? null;
     this.map.setFilter("future", ids && (["in", ["id"], ["literal", ids]] as never));
+    const shown = this.only && new Set(this.only);
+    this.built.only((id) => id !== this.openId && (!shown || shown.has(id)));
     this.map.setFilter(
       "value-bars",
       (this.only ? ["all", ["has", "value"], ["in", ["id"], ["literal", this.only]]] : ["has", "value"]) as never,

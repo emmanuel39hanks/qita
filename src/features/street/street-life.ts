@@ -10,7 +10,7 @@ import {
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Materials } from "./materials";
 import { brick, copies, placed, turnOf, Walls } from "./meshes";
-import { along, aside, dice, inside, nearest, way, type Point } from "./shapes";
+import { along, aside, dice, inside, nearest, way, type Point } from "@/shared/lib/shapes";
 import type { Stand } from "./standing";
 import type { Block, Road } from "./surroundings";
 

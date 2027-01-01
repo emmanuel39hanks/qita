@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { along, area, aside, inset, inside, nearest, signedArea, tidy, type Point } from "./shapes";
+import { along, area, aside, inset, inside, nearest, signedArea, tidy, type Point } from "@/shared/lib/shapes";
 import { whereToStand } from "./standing";
 
 const square = (x: number, y: number, size: number): Point[] => [

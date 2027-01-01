@@ -28,7 +28,7 @@ const PLOT_COLOR: Record<ColorBy, ExpressionSpecification> = {
   metro: bySteps("metro", METRO_STEPS),
 };
 
-type OverlaySource = "points" | "site" | "building" | "draft" | "stations" | "walk";
+type OverlaySource = "points" | "site" | "draft" | "stations" | "walk";
 
 export function addOverlays(map: MapLibre, tilesUrl: string) {
   const firstLabel = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
@@ -40,7 +40,7 @@ export function addOverlays(map: MapLibre, tilesUrl: string) {
     clusterRadius: 62,
     clusterMaxZoom: 15,
   });
-  for (const id of ["site", "building", "draft", "stations", "walk"] as const)
+  for (const id of ["site", "draft", "stations", "walk"] as const)
     map.addSource(id, { type: "geojson", data: collection([]) });
 
   const plots = { source: "plots", "source-layer": "plots", minzoom: 11 } as const;
@@ -141,18 +141,6 @@ export function addOverlays(map: MapLibre, tilesUrl: string) {
     type: "circle",
     source: "points",
     paint: { "circle-opacity": 0, "circle-radius": 1 },
-  });
-
-  map.addLayer({
-    id: "site-building",
-    type: "fill-extrusion",
-    source: "building",
-    paint: {
-      "fill-extrusion-color": byUse,
-      "fill-extrusion-base": ["get", "base"],
-      "fill-extrusion-height": ["get", "top"],
-      "fill-extrusion-opacity": 0.92,
-    },
   });
 
   map.addLayer({

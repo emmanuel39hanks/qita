@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
-import { dice } from "./shapes";
+import { dice } from "@/shared/lib/shapes";
 
 /** One leaf of a date palm: a stem with rows of narrow blades, on nothing. */
 export function frond() {

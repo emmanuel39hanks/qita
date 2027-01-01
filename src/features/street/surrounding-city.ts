@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Facade } from "./facade";
 import type { Materials } from "./materials";
 import { brick, copies, flat, placed, shaded, shapeOf, strips, Walls, type Tint } from "./meshes";
-import { along, area, dice, inside, middle, tidy, type Point } from "./shapes";
+import { along, area, dice, inside, middle, tidy, type Point } from "@/shared/lib/shapes";
 import type { Block, Road, Surroundings } from "./surroundings";
 
 /** Painted in this order, from the bottom up. */

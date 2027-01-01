@@ -33,7 +33,7 @@ import { makeMaterials, type Materials } from "./materials";
 import { copies, flat, placed, shaded } from "./meshes";
 import { newBuilding } from "./new-building";
 import { closePhotos, type Photos } from "./photos";
-import { inside, type Point } from "./shapes";
+import { inside, type Point } from "@/shared/lib/shapes";
 import { whereToStand } from "./standing";
 import { garden, markers, streetLife } from "./street-life";
 import { surroundingCity } from "./surrounding-city";

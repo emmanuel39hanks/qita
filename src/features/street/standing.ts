@@ -1,4 +1,4 @@
-import { aside, along, inside, middle, nearest, type Point } from "./shapes";
+import { aside, along, inside, middle, nearest, type Point } from "@/shared/lib/shapes";
 import type { Block, Road } from "./surroundings";
 
 const CLOSEST_M = 24;

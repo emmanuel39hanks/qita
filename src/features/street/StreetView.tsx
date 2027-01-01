@@ -16,7 +16,7 @@ import { Button } from "@/shared/ui/Button";
 import { Tabs } from "@/shared/ui/Tabs";
 import { FINISHES, USUAL, type Finish } from "./finishes";
 import { closePhotos, loadPhotos } from "./photos";
-import { tidy } from "./shapes";
+import { tidy } from "@/shared/lib/shapes";
 import { StreetScene } from "./street-scene";
 import { surroundingsOf } from "./surroundings";
 

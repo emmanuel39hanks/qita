@@ -5,7 +5,7 @@ import { PARAPET_M, type Facade } from "./facade";
 import { BALCONY_M, FRAME, type Finish } from "./finishes";
 import type { Materials } from "./materials";
 import { brick, copies, placed, shapeOf, turnOf, Walls } from "./meshes";
-import { area, inset, tidy, way, type Point, type Spot } from "./shapes";
+import { area, inset, tidy, way, type Point, type Spot } from "@/shared/lib/shapes";
 
 const RAIL_M = 1.05;
 const MANY = 4000;
