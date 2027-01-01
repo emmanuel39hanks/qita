@@ -1,12 +1,14 @@
 import type { Feature, Geometry, Position } from "geojson";
-import type { ExpressionSpecification, GeoJSONSource, Map as MapLibre } from "maplibre-gl";
+import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Map as MapLibre } from "maplibre-gl";
 import { CITIES, cityAt } from "@/domain/planning/cities";
 import { collection } from "@/shared/lib/geojson";
 import { NO_USE_COLOR, USE_COLOR } from "@/shared/lib/format";
+import { floorSlabs } from "@/shared/lib/building-shape";
+import { makeRoom, siteOf, type Standing } from "./make-room";
 import { LOWEST_SUN, shadowOf } from "./shadows";
 import type { Block } from "./sight";
 import { sunAt, timeOn, type Season, type Sun } from "./sun";
-import { VALUE_STEPS } from "./view-options";
+import { PLOT_LAYERS, VALUE_STEPS } from "./view-options";
 
 /** What stands on the map: the city as it is, with every plot built, or plots raised by what the land is worth. */
 export type Skyline = "today" | "future" | "value";
@@ -25,12 +27,16 @@ const byUse = [
   ...Object.entries(USE_COLOR).flat(),
   NO_USE_COLOR,
 ] as unknown as ExpressionSpecification;
+const SOLID = 0.94;
+const CLEAR_MS = 150;
+const IN_3D: FilterSpecification = ["!=", ["get", "hide_3d"], true];
 const grow = (height: unknown) =>
   ["interpolate", ["linear"], ["zoom"], CITY_FROM, 0, CITY_FROM + 0.8, height] as unknown as ExpressionSpecification;
 
-export function addCity(map: MapLibre, before: string) {
+export function addCity(map: MapLibre, before?: string) {
   const none = { visibility: "none" } as const;
   map.addSource("future", { type: "geojson", data: collection([]) });
+  map.addSource("city-rest", { type: "geojson", data: collection([]) });
   map.addSource("shade", { type: "geojson", data: collection([]), tolerance: 0.1 });
   // A flat block, not a fill: overlapping fills get darker, and a block layer has one opacity for everything.
   map.addLayer(
@@ -42,24 +48,19 @@ export function addCity(map: MapLibre, before: string) {
     },
     before,
   );
-  map.addLayer(
-    {
-      id: "city",
-      type: "fill-extrusion",
-      source: "openmaptiles",
-      "source-layer": "building",
-      minzoom: CITY_FROM,
-      layout: none,
-      filter: ["!=", ["get", "hide_3d"], true],
-      paint: {
-        "fill-extrusion-color": "#fbfbf8",
-        "fill-extrusion-height": grow(["get", "render_height"]),
-        "fill-extrusion-base": grow(["get", "render_min_height"]),
-        "fill-extrusion-opacity": 0.96,
-      },
+  const standing = {
+    type: "fill-extrusion",
+    minzoom: CITY_FROM,
+    layout: none,
+    paint: {
+      "fill-extrusion-color": "#fbfbf8",
+      "fill-extrusion-height": grow(["get", "render_height"]),
+      "fill-extrusion-base": grow(["get", "render_min_height"]),
+      "fill-extrusion-opacity": 0.96,
     },
-    before,
-  );
+  } as const;
+  map.addLayer({ id: "city", source: "openmaptiles", "source-layer": "building", filter: IN_3D, ...standing }, before);
+  map.addLayer({ id: "city-rest", source: "city-rest", ...standing }, before);
   map.addLayer(
     {
       id: "future",
@@ -69,8 +70,9 @@ export function addCity(map: MapLibre, before: string) {
       layout: none,
       paint: {
         "fill-extrusion-color": byUse,
+        "fill-extrusion-base": ["get", "base"],
         "fill-extrusion-height": ["get", "top"],
-        "fill-extrusion-opacity": 0.78,
+        "fill-extrusion-opacity": SOLID,
       },
     },
     before,
@@ -120,14 +122,24 @@ export class City {
   constructor(private map: MapLibre) {
     map.on("pitchend", () => this.refresh());
     map.on("moveend", () => this.shade());
-    map.on("idle", () => this.shade());
+    map.on("idle", () => {
+      this.clearSites();
+      this.shade();
+    });
     map.on("sourcedata", (e) => {
-      if (e.sourceId === "openmaptiles") this.newTiles = true;
+      if (e.sourceId !== "openmaptiles") return;
+      this.newTiles = true;
+      if (e.tile) this.clearSoon();
     });
   }
 
+  private future: Feature[] = [];
   setFuture(features: Feature[]) {
-    this.map.getSource<GeoJSONSource>("future")?.setData(collection(features));
+    this.future = features;
+    const slabs = features.flatMap(({ id, geometry, properties }) =>
+      floorSlabs(geometry, { use: properties?.use, floors: properties?.floors ?? 0 }, Number(id)),
+    );
+    this.map.getSource<GeoJSONSource>("future")?.setData(collection(slabs));
   }
 
   /** Filters apply to the buildings as well as to the plots. */
@@ -141,6 +153,7 @@ export class City {
     this.openId = id;
     this.open = geometry ? { rings: outline(geometry), top } : null;
     this.refilter();
+    this.clearSites();
     this.shade(true);
   }
 
@@ -170,8 +183,10 @@ export class City {
     if (!this.map.style) return;
     const { skyline } = this.scene;
     const raised = !this.flat && (this.map.getPitch() > 5 || skyline !== "today" || this.scene.sun !== null);
-    this.visible("city", raised && skyline !== "value");
+    for (const id of ["city", "city-rest"]) this.visible(id, raised && skyline !== "value");
     this.visible("future", skyline === "future" && !this.flat);
+    // The simulated building says what the plot could hold, so the coloured plot under it would say it twice.
+    for (const id of PLOT_LAYERS) this.visible(id, skyline !== "future" || this.flat);
     this.visible("value-bars", skyline === "value" && !this.flat);
     const sun = this.sun();
     this.map.setLight(
@@ -179,7 +194,57 @@ export class City {
         ? { anchor: "map", position: [1.3, sun.azimuth, 90 - sun.altitude], intensity: 0.3, color: "#ffffff" }
         : { anchor: "viewport", position: [1.15, 210, 32], intensity: 0.28, color: "#ffffff" },
     );
+    this.clearSites();
     this.shade(true);
+  }
+
+  private inView() {
+    const { _sw: sw, _ne: ne } = this.map.getBounds();
+    return ([lng, lat]: Position) => lng > sw.lng && lng < ne.lng && lat > sw.lat && lat < ne.lat;
+  }
+
+  private cleared = "";
+  private clearing = false;
+  /** Tiles arrive in bursts while the map flies, and one look at all of them is enough. */
+  private clearSoon() {
+    if (this.clearing || (this.scene.skyline !== "future" && !this.open)) return;
+    this.clearing = true;
+    setTimeout(() => {
+      this.clearing = false;
+      if (this.map.style) this.clearSites();
+    }, CLEAR_MS);
+  }
+
+  /** The simulated buildings on the map now. The open plot draws its own. */
+  private simulated(): Feature[] {
+    if (this.scene.skyline !== "future" || this.flat) return [];
+    return this.future.filter((f) => f.id !== this.openId && (!this.only || this.only.includes(Number(f.id))));
+  }
+
+  /** A simulated building and the real one on the same land cannot both stand there, so the real one steps aside. */
+  private clearSites() {
+    if (this.map.getLayoutProperty("city", "visibility") === "none") return;
+    const seen = this.inView();
+    const rings = [...this.simulated().flatMap((f) => outline(f.geometry)), ...(this.open?.rings ?? [])];
+    const sites = rings.filter((ring) => ring.some(seen)).map(siteOf);
+    const { hide, redraw } = makeRoom(sites.length ? this.standing() : [], sites);
+    const key = `${hide}|${redraw.length}`;
+    if (key === this.cleared) return;
+    this.cleared = key;
+    this.map.getSource<GeoJSONSource>("city-rest")?.setData(collection(redraw));
+    const others = ["all", IN_3D, ["!", ["in", ["id"], ["literal", hide]]]] as FilterSpecification;
+    this.map.setFilter("city", hide.length ? others : IN_3D);
+  }
+
+  private standing(): Standing[] {
+    return this.map
+      .querySourceFeatures("openmaptiles", { sourceLayer: "building", filter: IN_3D })
+      .map(({ id, geometry: g, properties: p }) => ({
+        id: Number(id),
+        top: Number(p.render_height ?? 0),
+        base: Number(p.render_min_height ?? 0),
+        parts: g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [],
+      }));
   }
 
   private lastKey = "";
@@ -202,16 +267,13 @@ export class City {
 
   private shadows(sun: Sun | null): Feature[] {
     if (!sun || this.flat || sun.altitude < LOWEST_SUN || this.map.getZoom() < SHADE_FROM) return [];
-    const layers = ["city", "future"].filter((id) => this.map.getLayoutProperty(id, "visibility") !== "none");
-    const blocks = layers.length
-      ? this.map
-          .queryRenderedFeatures({ layers })
-          .slice(0, MOST_BLOCKS)
-          .map((f) => ({
-            rings: outline(f.geometry),
-            top: Number(f.properties.render_height ?? f.properties.top ?? 0),
-          }))
-      : [];
+    const layers = ["city", "city-rest"].filter((id) => this.map.getLayoutProperty(id, "visibility") !== "none");
+    const standing = layers.length ? this.map.queryRenderedFeatures({ layers }).slice(0, MOST_BLOCKS) : [];
+    const seen = this.inView();
+    const blocks = [
+      ...standing.map((f) => ({ rings: outline(f.geometry), top: Number(f.properties.render_height ?? 0) })),
+      ...this.simulated().map((f) => ({ rings: outline(f.geometry), top: Number(f.properties?.top ?? 0) })),
+    ].filter(({ rings }) => rings.some((r) => r.some(seen)));
     if (this.open) blocks.push(this.open);
     return blocks
       .filter((b) => b.top > 2 && b.rings.length)

@@ -20,9 +20,9 @@ import { DrawTool, type Draft, type DrawKind } from "./draw-tool";
 import { busiest } from "./busiest";
 import { City, outline, type Scene } from "./city";
 import { LookOut, type Look } from "./look-out";
-import { addOverlays, METRO_LAYERS, PLOT_LAYERS, setOverlay, setPlotColor, setVisible } from "./layers";
+import { addOverlays, setOverlay, setPlotColor, setVisible } from "./layers";
 import { PricePills } from "./price-pills";
-import { DEFAULT_VIEW, plotColor, type ViewOptions } from "./view-options";
+import { DEFAULT_VIEW, METRO_LAYERS, PLOT_LAYERS, plotColor, type ViewOptions } from "./view-options";
 
 /** What the map buttons need to know about the view. */
 export type Camera = { bearing: number; pitch: number; atMin: boolean; atMax: boolean };

@@ -28,8 +28,6 @@ const PLOT_COLOR: Record<ColorBy, ExpressionSpecification> = {
   metro: bySteps("metro", METRO_STEPS),
 };
 
-export const METRO_LAYERS = ["walk-fill", "walk-line", "stations", "stations-name"] as const;
-export const PLOT_LAYERS = ["plots-fill", "plots-line"] as const;
 type OverlaySource = "points" | "site" | "building" | "draft" | "stations" | "walk";
 
 export function addOverlays(map: MapLibre, tilesUrl: string) {
@@ -106,7 +104,10 @@ export function addOverlays(map: MapLibre, tilesUrl: string) {
     },
     firstLabel,
   );
-  if (firstLabel) addCity(map, firstLabel);
+  // Street names lie on the ground, so buildings stand in front of them. Names of places stay on top.
+  const { layers } = map.getStyle();
+  const lastStreet = layers.findLastIndex((l) => l.type === "symbol" && l.layout?.["symbol-placement"] === "line");
+  addCity(map, layers[lastStreet + 1]?.id);
   map.addLayer({
     id: "stations",
     type: "circle",

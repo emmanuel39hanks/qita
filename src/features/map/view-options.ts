@@ -7,6 +7,9 @@ const WALK = ASSUMPTIONS.metroWalkM;
 
 export type ColorBy = "use" | "value" | "metro";
 export type ViewOptions = { colorBy: ColorBy; metro: boolean; prices: boolean; terrain: boolean };
+export const METRO_LAYERS = ["walk-fill", "walk-line", "stations", "stations-name"] as const;
+export const PLOT_LAYERS = ["plots-fill", "plots-line"] as const;
+
 export const DEFAULT_VIEW: ViewOptions = { colorBy: "use", metro: false, prices: true, terrain: true };
 
 export type Step = { from: number; color: string; label: string };

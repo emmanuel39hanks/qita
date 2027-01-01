@@ -10,7 +10,7 @@ const COUNTRIES: { name: string; cities: City[] }[] = [
 ];
 const SKYLINES: { id: Skyline; label: string; note: string }[] = [
   { id: "today", label: "Today", note: "The city as it is" },
-  { id: "future", label: "If built", note: "The best on every plot" },
+  { id: "future", label: "If built", note: "What could fit each plot" },
   { id: "value", label: "Land value", note: "Taller means worth more" },
 ];
 
