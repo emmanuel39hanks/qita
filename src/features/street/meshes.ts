@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   BufferGeometry,
   Float32BufferAttribute,
   InstancedMesh,
@@ -9,7 +10,10 @@ import {
   ShapeGeometry,
   type Material,
 } from "three";
+import { PARAPET_M, type Facade } from "./facade";
 import { aside, tidy, way, type Point, type Spot } from "./shapes";
+
+export type Tint = [red: number, green: number, blue: number];
 
 /** The scene has east on x and north on -z, so a point on the ground is [east, 0, -north]. */
 export class Walls {
@@ -17,40 +21,77 @@ export class Walls {
   private out: number[] = [];
   private uv: number[] = [];
   private tint: number[] = [];
+  private cell: number[] = [];
+  private look: number[] = [];
+  private glass: number[] = [];
 
-  /** Every edge starts at a whole window, so no window is cut by a corner. */
-  add(ring: Point[], from: number, to: number, bay: number, tint = 1) {
+  /**
+   * One wall along every edge. Its picture is measured in metres. With a facade, each edge gets a whole number of
+   * bays and floors, so no window is cut by a corner or by the roof.
+   */
+  add(ring: Point[], from: number, to: number, f?: Facade, tint: Tint = [1, 1, 1]) {
     const r = tidy(ring);
+    const high = to - from;
+    const above = high - (f?.shop ?? 0) - PARAPET_M;
+    const floor = f ? above / Math.max(1, Math.round(above / f.floor)) : 1;
     r.forEach((a, i) => {
       const b = r[(i + 1) % r.length];
       const [dx, dy] = way(a, b);
       const far = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const across = Math.max(1, Math.round(far / bay)) * (far < bay / 2 ? far : bay);
       const corners = [
         [a, from, 0],
-        [b, from, across],
-        [b, to, across],
+        [b, from, far],
+        [b, to, far],
         [a, from, 0],
-        [b, to, across],
+        [b, to, far],
         [a, to, 0],
       ] as const;
       for (const [[x, y], h, u] of corners) {
         this.at.push(x, h, -y);
         this.out.push(dy, 0, dx);
         this.uv.push(u, h);
-        this.tint.push(tint, tint, tint);
+        if (!f) continue;
+        this.tint.push(...tint);
+        this.cell.push(far / Math.max(1, Math.round(far / f.bay)), floor, ...f.open);
+        this.look.push(from, f.shop, f.seed, f.deep);
+        this.glass.push(high, f.tone, f.mirror, f.room);
       }
     });
   }
 
   mesh(material: Material) {
     const g = new BufferGeometry();
-    g.setAttribute("position", new Float32BufferAttribute(this.at, 3));
-    g.setAttribute("normal", new Float32BufferAttribute(this.out, 3));
-    g.setAttribute("uv", new Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("color", new Float32BufferAttribute(this.tint, 3));
+    const parts = { position: [this.at, 3], normal: [this.out, 3], uv: [this.uv, 2] } as const;
+    const facade = {
+      color: [this.tint, 3],
+      cell: [this.cell, 4],
+      look: [this.look, 4],
+      glass: [this.glass, 4],
+    } as const;
+    for (const [name, [values, size]] of Object.entries({ ...parts, ...(this.cell.length && facade) }))
+      g.setAttribute(name, new Float32BufferAttribute(values, size));
     return shaded(new Mesh(g, material));
   }
+}
+
+/** A block whose picture is measured in metres, so stone keeps its real size on a wide slab and on a thin post. */
+export function brick(w: number, h: number, d: number) {
+  const g = new BoxGeometry(w, h, d);
+  const uv = g.getAttribute("uv");
+  // Four points for each side: right, left, top, bottom, front, back.
+  const sides = [
+    [d, h],
+    [d, h],
+    [w, d],
+    [w, d],
+    [w, h],
+    [w, h],
+  ];
+  for (let i = 0; i < uv.count; i++) {
+    const [across, up] = sides[Math.floor(i / 4)];
+    uv.setXY(i, uv.getX(i) * across, uv.getY(i) * up);
+  }
+  return g;
 }
 
 export function shaded<T extends Mesh>(mesh: T, casts = true): T {

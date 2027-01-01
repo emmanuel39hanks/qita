@@ -1,4 +1,4 @@
-import { Minus, Navigation, PersonStanding, Plus } from "lucide-react";
+import { Minus, Navigation, MapPinned, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Camera, MapController } from "./map-controller";
 
@@ -26,7 +26,7 @@ export function MapButtons({ map, onDropIn, className = "" }: Props) {
         </span>
       </Item>
       <Item label="Drop in to the street" onClick={onDropIn}>
-        <PersonStanding size={19} />
+        <MapPinned size={19} />
       </Item>
       {turned && (
         <Item label="Point north" onClick={() => map.pointNorth()}>

@@ -126,12 +126,14 @@ flowchart LR
   It is about 3.5 times faster, with similar quality. The one note it missed came sixth, so six are sent. It uses the same Google sign-in as the chat model, so there is no extra key.
 - **Changing the model means storing the notes again.** Vectors from two models cannot be compared. Run `pnpm db:notes`.
 
-### The street view: real shapes, drawn materials
+### The street view: real shapes, photographed materials
 - **Its own library, loaded on demand.** [`features/street`](src/features/street) uses three.js, which only downloads when someone drops in.
 - **The same data as the map.** Streets, outlines and heights come from the vector tiles the map already uses. The new building has the footprint and the floors that the calculator chose.
-- **No texture files.** Glass, limestone, concrete, bronze, asphalt and sand are painted in code when the scene opens. Glass mirrors the street around it.
+- **Real surfaces.** Limestone, concrete, paving, asphalt and grass are [photos in the public domain](public/street/README.md), laid at their true size.
+- **Windows with rooms behind them.** [One shader](src/features/street/facade.ts) gives every window its depth, its frame, a room with blinds or ceiling lights, and glass that mirrors the street. It works in metres and needs no pictures, so no two windows repeat.
+- **Light like a photo.** Soft shade in corners comes from [N8AO](https://github.com/N8python/n8ao). The view never draws more pixels than a laptop can walk through smoothly.
 - **It rests when you do.** A frame is only drawn when something moves.
-- **Honest about what is made up.** Materials, trees, cars and people are only there for scale, and the screen says so.
+- **Honest about what is made up.** Nobody recorded what each wall is made of, or where each tree stands, so those are guesses, and the screen says so.
 
 ### The AI never does the maths
 - It sorts a request into a filter or a question, and writes a short answer. It never writes SQL.
@@ -190,4 +192,4 @@ Imports only point inward, towards `domain`. `pnpm lint` fails on any import tha
 Issues and pull requests are welcome. Run `pnpm check` first. The same checks run on GitHub, along with the setup steps above.
 
 ## Licence
-The code is under the [MIT licence](LICENSE). The map data is from OpenStreetMap contributors under the [ODbL](data/README.md). The city photos are by Mo Ismail, Md Amir Umar and dalya al on [Pexels](public/places/README.md). The report fonts, Inter and Noto Sans Arabic, are under the [Open Font License](src/server/reports/fonts).
+The code is under the [MIT licence](LICENSE). The map data is from OpenStreetMap contributors under the [ODbL](data/README.md). The city photos are by Mo Ismail, Md Amir Umar and dalya al on [Pexels](public/places/README.md). The [street photos](public/street/README.md) are from Poly Haven and ambientCG, under CC0. The report fonts, Inter and Noto Sans Arabic, are under the [Open Font License](src/server/reports/fonts).

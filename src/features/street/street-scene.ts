@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping,
+  AgXToneMapping,
   BoxGeometry,
   Color,
   DirectionalLight,
@@ -19,17 +19,23 @@ import {
   type Texture,
   type WebGLRenderTarget,
 } from "three";
+import { N8AOPass } from "n8ao";
 import { Sky } from "three/addons/objects/Sky.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import type { Building } from "@/domain/feasibility";
 import type { Sun } from "@/features/map/sun";
 import { FLOOR_M } from "@/shared/lib/building-shape";
 import type { Finish } from "./finishes";
-import { makeMaterials } from "./materials";
-import { copies, flat, placed, shaded, strips } from "./meshes";
+import { GRADE } from "./grade";
+import { makeMaterials, type Materials } from "./materials";
+import { copies, flat, placed, shaded } from "./meshes";
 import { newBuilding } from "./new-building";
+import { closePhotos, type Photos } from "./photos";
 import { inside, type Point } from "./shapes";
 import { whereToStand } from "./standing";
-import { garden, streetLife } from "./street-life";
+import { garden, markers, streetLife } from "./street-life";
 import { surroundingCity } from "./surrounding-city";
 import { without, type Block, type Surroundings } from "./surroundings";
 
@@ -38,6 +44,7 @@ const WALK_MS = 3.2;
 const SHADE_M = 260;
 const RISE_MS = 1100;
 const TURN = 0.0032;
+const MOST_PIXELS = 3_700_000;
 const KEYS: Record<string, [ahead: number, right: number]> = {
   KeyW: [1, 0],
   ArrowUp: [1, 0],
@@ -63,7 +70,9 @@ export class StreetScene {
   private camera = new PerspectiveCamera(64, 1, 0.12, 6000);
   private sky = new Sky();
   private light = new DirectionalLight("#fff", 3);
-  private m = makeMaterials();
+  private m: Materials;
+  private lens: EffectComposer;
+  private ao: N8AOPass;
   private air: PMREMGenerator;
   private mirror: WebGLRenderTarget | null = null;
   private solid: Block[];
@@ -87,13 +96,25 @@ export class StreetScene {
     private canvas: HTMLCanvasElement,
     private site: Site,
     around: Surroundings,
+    private photos: Photos,
   ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.m = makeMaterials(photos);
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    this.renderer.toneMapping = AgXToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.air = new PMREMGenerator(this.renderer);
+    // Soft shade in corners, under ledges and where walls meet the ground.
+    this.ao = new N8AOPass(this.scene, this.camera);
+    this.ao.beautyRenderTarget.samples = 4;
+    Object.assign(this.ao.configuration, { aoRadius: 2.6, distanceFalloff: 1, intensity: 2.6, halfRes: true });
+    Object.assign(this.ao.configuration, { gammaCorrection: false, transparencyAware: false });
+    this.ao.setQualityMode("Low");
+    this.lens = new EffectComposer(this.renderer);
+    this.lens.addPass(this.ao);
+    this.lens.addPass(new OutputPass());
+    this.lens.addPass(new ShaderPass(GRADE));
 
     const blocks = without(around.blocks, (p) => inside(p, site.edge));
     this.solid = blocks.filter((b) => b.base < 3);
@@ -104,8 +125,7 @@ export class StreetScene {
       streetLife(around.roads, blocks, site.edge, stand, this.m),
     );
 
-    const ring = [...site.edge, site.edge[0]];
-    this.today.add(flat([[site.edge]], this.m.ground, -12), strips([{ line: ring, width: 0.22 }], this.m.edge, -11));
+    this.today.add(flat([[site.edge]], this.m.ground, -12), markers(site.edge, this.m));
     this.built.add(flat([[site.edge]], this.m.plaza, -12), garden(site.edge, site.outline, this.m));
     this.scene.add(this.today, this.built);
 
@@ -114,6 +134,14 @@ export class StreetScene {
     this.sky.renderOrder = -100;
     // The sky has no colour without a sun, and every reflection would copy that and turn the street black.
     this.sky.material.uniforms.sunPosition.value.copy(this.sunWay);
+    // A camera cannot hold the glare around the sun either, so it is pressed together before it turns white. What
+    // the sky sheds on the street is greyer than the sky itself, as it is to an eye that is used to the shade.
+    this.sky.material.fragmentShader = this.sky.material.fragmentShader.replace(
+      "gl_FragColor = vec4( texColor, 1.0 );",
+      /* glsl */ `texColor /= 1.0 + 0.55 * max(texColor.r, max(texColor.g, texColor.b));
+      if (showSunDisc < 0.5) texColor = mix(vec3(dot(texColor, vec3(0.3, 0.55, 0.15))), texColor, 0.66);
+      gl_FragColor = vec4(texColor, 1.0);`,
+    );
     this.scene.add(this.sky, this.light, this.light.target);
     this.scene.fog = new FogExp2("#d9dfe0", 0.00042);
     this.light.castShadow = true;
@@ -139,7 +167,10 @@ export class StreetScene {
     const box = new BoxGeometry();
     for (const frame of Object.values(this.m.frames))
       samples.add(shaded(new Mesh(box, frame)), copies(box, frame, [placed([0, 0])]));
+    // A material is made again for each kind of picture it is drawn into, so get ready for the one that is used.
+    this.renderer.setRenderTarget(this.ao.beautyRenderTarget);
     void this.renderer.compileAsync(samples, this.camera, this.scene).then(() => box.dispose());
+    this.renderer.setRenderTarget(null);
   }
 
   /** What stands on the plot. A change of finish swaps the building, and a first look makes it rise. */
@@ -170,17 +201,20 @@ export class StreetScene {
     const { uniforms } = this.sky.material;
     uniforms.sunPosition.value.copy(way);
     uniforms.rayleigh.value = 1.1 + (1 - high) * 1.5;
-    uniforms.mieCoefficient.value = 0.006;
-    uniforms.mieDirectionalG.value = 0.82;
+    uniforms.mieCoefficient.value = 0.0035;
+    uniforms.mieDirectionalG.value = 0.8;
+    uniforms.cloudCoverage.value = 0.34;
     this.sunWay = way;
     this.light.color.set("#ffb069").lerp(new Color("#fff3df"), Math.sqrt(high));
-    this.light.intensity = 4.6 * MathUtils.clamp((sun.altitude + 1) / 14, 0, 1);
+    this.light.intensity = 9 * MathUtils.clamp((sun.altitude + 1) / 14, 0, 1);
     (this.scene.fog as FogExp2).color.set("#d8b49a").lerp(new Color("#d5dde0"), Math.sqrt(high));
-    this.renderer.toneMappingExposure = 0.66 + (1 - high) ** 2 * 1.1;
+    this.renderer.toneMappingExposure = 0.86 + (1 - high) ** 2 * 1.05;
     const dusk = MathUtils.clamp((9 - sun.altitude) / 9, 0, 1);
-    for (const f of Object.values(this.m.facades)) f.emissiveIntensity = dusk * 0.8;
-    this.m.lobby.emissiveIntensity = 0.22 + dusk * 0.8;
-    this.scene.environmentIntensity = 0.62 + dusk * 1.1;
+    this.m.hour.sunWay.value.copy(way);
+    this.m.hour.dusk.value = dusk;
+    this.m.bulb.emissiveIntensity = dusk * 9;
+    this.m.hour.daylight.value = 0.05 + 0.3 * high;
+    this.scene.environmentIntensity = 1.18 + dusk * 0.6;
     this.reflect();
     this.redraw(true);
   }
@@ -212,8 +246,11 @@ export class StreetScene {
 
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    // Sharp, but never more than the graphics card of a laptop can walk through smoothly.
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(MOST_PIXELS / (w * h))));
     this.renderer.setSize(w, h, false);
+    this.lens.setPixelRatio(this.renderer.getPixelRatio());
+    this.lens.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? 78 : 64;
     this.camera.updateProjectionMatrix();
@@ -226,7 +263,11 @@ export class StreetScene {
     free(this.scene);
     for (const m of [...Object.values(this.m), ...Object.values(this.m.facades), ...Object.values(this.m.frames)])
       if ("dispose" in m && typeof m.dispose === "function") m.dispose();
+    closePhotos(this.photos);
+    this.m.leaf.map?.dispose();
     this.mirror?.dispose();
+    this.ao.dispose();
+    this.lens.dispose();
     this.air.dispose();
     this.renderer.dispose();
   }
@@ -253,7 +294,7 @@ export class StreetScene {
       this.light.target.updateMatrixWorld();
       this.renderer.shadowMap.needsUpdate = true;
     }
-    this.renderer.render(this.scene, this.camera);
+    this.lens.render();
     this.last = moving || this.rise !== null ? now : 0;
     if (this.last) this.redraw();
   }

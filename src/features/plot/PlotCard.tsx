@@ -1,4 +1,4 @@
-import { Binoculars, Bookmark, ChevronUp, FileText, PersonStanding, X } from "lucide-react";
+import { Binoculars, Bookmark, ChevronUp, FileText, MapPinned, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { works as worksFor } from "@/domain/feasibility";
 import type { PlotDetail, PlotStatus } from "@/domain/plots";
@@ -143,7 +143,7 @@ function Why({ plot, scenario, saved, onSave, onReport, onLook, onDropIn }: Omit
           )}
           {scenario.building && (
             <Button tone="quiet" className="h-10 px-3.5" onClick={onDropIn}>
-              <PersonStanding size={17} />
+              <MapPinned size={17} />
               Drop in
             </Button>
           )}

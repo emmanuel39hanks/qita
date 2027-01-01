@@ -1,98 +1,100 @@
-import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, type Texture } from "three";
+import { Color, DoubleSide, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Vector2 } from "three";
+import { facade, makeHour } from "./facade";
 import type { Finish } from "./finishes";
-import * as draw from "./textures";
+import type { Photo, Photos } from "./photos";
+import { frond } from "./frond";
 
-type Options = { rough: number; metal?: number; bump?: number; tint?: string };
+type Options = { rough: number; metal?: number; relief?: number; tint?: string };
 
-/** The picture doubles as its own relief: its dark joints and specks are treated as a little lower. */
-const solid = (map: Texture, { rough, metal = 0, bump = 0, tint = "#ffffff" }: Options) =>
-  new MeshStandardMaterial({
-    map,
-    color: tint,
-    roughness: rough,
-    metalness: metal,
-    ...(bump && { bumpMap: map, bumpScale: bump }),
-  });
+const solid = (photo: Photo, { rough, metal = 0, relief = 1, tint = "#ffffff" }: Options) => ({
+  ...photo,
+  color: new Color(tint),
+  roughness: rough,
+  metalness: metal,
+  normalScale: new Vector2(relief, relief),
+});
 const plain = (color: string, rough = 0.8, metal = 0) =>
   new MeshStandardMaterial({ color, roughness: rough, metalness: metal });
 
-const windows = (look: Parameters<typeof draw.facade>[0]) => {
-  const { map, shine, lights } = draw.facade(look);
-  return new MeshStandardMaterial({
-    map,
-    roughnessMap: shine,
-    metalnessMap: shine,
-    roughness: 1,
-    metalness: 1,
-    emissiveMap: lights,
-    emissive: new Color("#ffffff"),
-    emissiveIntensity: 0,
-    vertexColors: true,
-  });
-};
+/** Ground that runs on for hundreds of metres. Two sizes of the same photo are mixed, so its repeat does not show. */
+function ground(photo: Photo, options: Options) {
+  const material = new MeshStandardMaterial(solid(photo, options));
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <map_fragment>",
+      /* glsl */ `#include <map_fragment>
+      vec3 usual = textureLod(map, vMapUv, 9.0).rgb;
+      vec3 broad = texture2D(map, vMapUv * 0.073 + 0.31).rgb / usual;
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(broad.g), 0.45);`,
+    );
+  };
+  return material;
+}
 
 /** Everything the street is made of. Made once for each visit, and thrown away after it. */
-export function makeMaterials() {
-  const metal = draw.brushed("#8f6a46");
-  const stone = draw.limestone();
-  const concrete = draw.concrete();
-  const facades = {
-    /** Offices and towers. */
-    glass: windows({ wall: "#7d858a", glass: [202, 26, 47], open: [0.97, 0.86], panes: 3, rough: 0.5 }),
-    dark: windows({ wall: "#4d4f52", glass: [206, 14, 34], open: [0.95, 0.8], panes: 2, rough: 0.5 }),
-    /** Homes. */
-    white: windows({ wall: "#dcd8cf", glass: [204, 18, 38], open: [0.62, 0.62], panes: 2, rough: 0.85 }),
-    cream: windows({ wall: "#d3bf9d", glass: [200, 16, 34], open: [0.42, 0.5], panes: 2, rough: 0.9 }),
-    /** The windows of the new building. */
-    own: windows({ wall: "#5b6468", glass: [196, 24, 48], open: [0.985, 0.94], panes: 2, rough: 0.4 }),
-  };
+export function makeMaterials(photos: Photos) {
+  const hour = makeHour();
   return {
-    facades,
-    roof: plain("#b9b4a9"),
-    ground: solid(draw.sand(), { rough: 1, bump: 1.2 }),
-    asphalt: solid(draw.asphalt(), { rough: 0.95, bump: 0.8 }),
-    paving: solid(draw.paving(), { rough: 0.9, bump: 1 }),
-    plaza: solid(draw.plaza(), { rough: 0.72, bump: 0.8 }),
-    kerb: plain("#d5d1c7", 0.9),
-    line: plain("#eeeeea", 0.7),
-    grass: solid(draw.grass(), { rough: 1, bump: 1 }),
-    water: plain("#3d6f7d", 0.06, 0.25),
-    edge: plain("#2f8a63", 0.6),
+    hour,
+    facades: {
+      plaster: facade(solid(photos.plaster, { rough: 0.92 }), hour),
+      limestone: facade(solid(photos.limestone, { rough: 0.82 }), hour),
+      concrete: facade(solid(photos.concrete, { rough: 0.86 }), hour),
+      /** Office towers that are glass all over, with coated panels between the floors. */
+      panel: facade({ roughness: 0.2, metalness: 0.75 }, hour),
+      /** The windows of the new building. */
+      own: facade({ color: "#3a3d3f", roughness: 0.35, metalness: 0.7 }, hour),
+    },
+    roof: plain("#a8a49b", 0.95),
+    plant: plain("#8d9091", 0.55, 0.5),
+    ground: ground(photos.sand, { rough: 1, tint: "#fff0d2" }),
+    asphalt: ground(photos.asphalt, { rough: 0.92, relief: 0.8 }),
+    paving: ground(photos.paving, { rough: 0.88 }),
+    plaza: ground(photos.plaza, { rough: 0.55, tint: "#f3efe8" }),
+    kerb: new MeshStandardMaterial(solid(photos.concrete, { rough: 0.9, tint: "#e6e2da" })),
+    /** The side of a kerb, always in its own shade. */
+    gutter: plain("#4b4a48", 1),
+    line: plain("#d9d9d4", 0.8),
+    grass: ground(photos.grass, { rough: 1, tint: "#eee2b4" }),
+    water: plain("#2c4f58", 0.05, 0.3),
+    /** Marks the edge of an empty plot. */
+    edge: new MeshStandardMaterial({ color: "#2f9a6a", roughness: 0.6, side: DoubleSide }),
+    bulb: new MeshStandardMaterial({ color: "#c9c6bd", emissive: "#ffc98a", emissiveIntensity: 0 }),
+    /** The ground is painted without depth. This gives it back, for the soft shade where things touch it. */
+    depth: new MeshBasicMaterial({ colorWrite: false }),
     frames: {
-      glass: plain("#d3d7d8", 0.32, 0.85),
-      stone: solid(stone, { rough: 0.85, bump: 1.4 }),
-      concrete: solid(concrete, { rough: 0.9, bump: 1.2 }),
-      bronze: solid(metal, { rough: 0.34, metal: 0.9 }),
+      glass: plain("#83898c", 0.32, 0.9),
+      stone: new MeshStandardMaterial(solid(photos.limestone, { rough: 0.78, tint: "#fff6e6" })),
+      concrete: new MeshStandardMaterial(solid(photos.concrete, { rough: 0.82, tint: "#f4f2ee" })),
+      bronze: new MeshStandardMaterial({
+        color: "#66503d",
+        roughness: 0.42,
+        metalness: 0.92,
+        normalMap: photos.plaster.normalMap,
+        normalScale: new Vector2(0.25, 0.25),
+      }),
     } satisfies Record<Finish, MeshStandardMaterial>,
     rail: new MeshPhysicalMaterial({
-      color: "#cfe2e4",
-      roughness: 0.05,
+      color: "#cfe0e2",
+      roughness: 0.04,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.22,
       side: DoubleSide,
       depthWrite: false,
     }),
-    lobby: new MeshStandardMaterial({
-      color: "#8d999b",
-      roughness: 0.06,
-      metalness: 0.55,
-      emissive: new Color("#ffd9a0"),
-      emissiveIntensity: 0.22,
-    }),
-    trunk: plain("#8a7257", 1),
-    leaf: new MeshStandardMaterial({
-      map: draw.leaf(),
-      alphaTest: 0.35,
+    trunk: new MeshStandardMaterial(solid(photos.bark, { rough: 1, relief: 1.6, tint: "#93887a" })),
+    // Without any shine: the made-up roundness of a crown would mirror the sky in its dark middle.
+    leaf: new MeshPhysicalMaterial({
+      specularIntensity: 0,
+      map: frond(),
+      alphaTest: 0.4,
       alphaToCoverage: true,
       side: DoubleSide,
-      roughness: 0.8,
+      roughness: 1,
+      vertexColors: true,
     }),
-    pole: plain("#6f7476", 0.45, 0.7),
-    car: new MeshStandardMaterial({ color: "#ffffff", roughness: 0.25, metalness: 0.35 }),
-    carGlass: plain("#1c2226", 0.08, 0.6),
-    tyre: plain("#1b1b1b", 0.9),
-    cloth: plain("#ffffff", 0.95),
-    skin: plain("#8d6a4f", 0.8),
+    soil: new MeshStandardMaterial(solid(photos.sand, { rough: 1, tint: "#8a7460" })),
+    pole: plain("#5d6163", 0.45, 0.7),
   };
 }
 export type Materials = ReturnType<typeof makeMaterials>;

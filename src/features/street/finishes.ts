@@ -17,18 +17,26 @@ export const USUAL: Record<Use, Finish> = {
   retail: "bronze",
 };
 
-/** Sizes in metres. Fins are the upright parts that run from the street to the roof. */
+/**
+ * Sizes in metres. Posts are the upright parts. Light ones hang in front of the floors and stop above the entrance;
+ * heavy ones carry the building, and stand on the street.
+ */
 export type Frame = {
   slab: number;
-  finEvery: number;
-  finWidth: number;
-  finDepth: number;
+  postEvery: number;
+  postWidth: number;
+  postDepth: number;
+  heavy: boolean;
+  /** How far the glass stands back from the edge of each floor. */
+  back: number;
+  /** How much of a mirror the glass is. */
+  mirror: number;
 };
 export const FRAME: Record<Finish, Frame> = {
-  glass: { slab: 0.36, finEvery: 2, finWidth: 0.09, finDepth: 0.42 },
-  stone: { slab: 0.95, finEvery: 4, finWidth: 1.05, finDepth: 0.75 },
-  concrete: { slab: 0.5, finEvery: 8, finWidth: 0.6, finDepth: 0.9 },
-  bronze: { slab: 0.42, finEvery: 1.1, finWidth: 0.16, finDepth: 0.6 },
+  glass: { slab: 0.3, postEvery: 1.5, postWidth: 0.06, postDepth: 0.3, heavy: false, back: 0.12, mirror: 0.2 },
+  stone: { slab: 0.75, postEvery: 3.3, postWidth: 0.95, postDepth: 0.7, heavy: true, back: 0.55, mirror: 0.13 },
+  concrete: { slab: 0.42, postEvery: 7.2, postWidth: 0.55, postDepth: 0.9, heavy: true, back: 1, mirror: 0.12 },
+  bronze: { slab: 0.36, postEvery: 1.2, postWidth: 0.09, postDepth: 0.46, heavy: false, back: 0.4, mirror: 0.15 },
 };
-/** How far the glass stands back from the edge of each floor. Homes and hotels have balconies there. */
-export const BACK_M: Record<Use, number> = { offices: 0.55, apartments: 1.7, hotel: 1.3, retail: 0.9 };
+/** Homes and hotels have balconies, so their glass stands back at least this far. */
+export const BALCONY_M: Partial<Record<Use, number>> = { apartments: 1.7, hotel: 1.3 };

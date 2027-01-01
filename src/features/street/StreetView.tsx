@@ -15,6 +15,7 @@ import { plotTitle } from "@/shared/lib/plot-title";
 import { Button } from "@/shared/ui/Button";
 import { Tabs } from "@/shared/ui/Tabs";
 import { FINISHES, USUAL, type Finish } from "./finishes";
+import { closePhotos, loadPhotos } from "./photos";
 import { tidy } from "./shapes";
 import { StreetScene } from "./street-scene";
 import { surroundingsOf } from "./surroundings";
@@ -44,10 +45,10 @@ export default function StreetView({ plot, building, city, onLeave, onFailed }: 
     const edge = tidy(outline(plot.geometry)[0].map(flat));
     const base = tidy((shape ? outline(shape)[0] : []).map(flat));
     let open: StreetScene | null = null;
-    surroundingsOf(from, visit.signal)
-      .then((around) => {
-        if (visit.signal.aborted) return;
-        open = new StreetScene(canvas.current!, { edge, outline: base, building }, around);
+    Promise.all([surroundingsOf(from, visit.signal), loadPhotos()])
+      .then(([around, photos]) => {
+        if (visit.signal.aborted) return closePhotos(photos);
+        open = new StreetScene(canvas.current!, { edge, outline: base, building }, around, photos);
         setScene(open);
       })
       .catch(() => visit.signal.aborted || onFailed());
@@ -130,8 +131,7 @@ export default function StreetView({ plot, building, city, onLeave, onFailed }: 
           </label>
         </div>
         <p className="mt-2.5 text-xs text-muted">
-          Streets, outlines and heights are from OpenStreetMap. Materials, trees, cars and people are made up, for
-          scale.
+          Streets, outlines and heights are from OpenStreetMap. Materials, windows and trees are made up.
         </p>
       </section>
     </div>
