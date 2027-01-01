@@ -121,7 +121,9 @@ export default function StreetView({ plot, building, city, onLeave, onFailed }: 
               value={hour}
               onChange={(e) => setHour(Number(e.target.value))}
             />
-            <span className="w-[58px] shrink-0 text-right font-semibold tabular-nums">{clock(hour)}</span>
+            <span className="w-[66px] shrink-0 text-right font-semibold whitespace-nowrap tabular-nums">
+              {clock(hour)}
+            </span>
           </label>
         </div>
         <p className="mt-2.5 text-xs text-muted">

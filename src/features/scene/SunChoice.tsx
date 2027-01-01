@@ -94,7 +94,9 @@ function SunSlider({ sun, city, onChange }: Omit<Props, "sun"> & { sun: SunTime 
             onChange({ ...sun, hour: Number(e.target.value) });
           }}
         />
-        <span className="w-[62px] shrink-0 text-right text-[13px] font-semibold tabular-nums">{clock(sun.hour)}</span>
+        <span className="w-[64px] shrink-0 text-right text-[13px] font-semibold whitespace-nowrap tabular-nums">
+          {clock(sun.hour)}
+        </span>
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-4 pl-1">
         <p className="text-xs text-muted tabular-nums">{shadeOf(sun, city)}</p>

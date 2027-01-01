@@ -112,6 +112,8 @@ export class StreetScene {
     this.sky.scale.setScalar(9000);
     // Behind everything, or it would cover the ground, which leaves no depth.
     this.sky.renderOrder = -100;
+    // The sky has no colour without a sun, and every reflection would copy that and turn the street black.
+    this.sky.material.uniforms.sunPosition.value.copy(this.sunWay);
     this.scene.add(this.sky, this.light, this.light.target);
     this.scene.fog = new FogExp2("#d9dfe0", 0.00042);
     this.light.castShadow = true;
@@ -129,7 +131,6 @@ export class StreetScene {
     // Look up at the building, but keep the street in the picture.
     this.tilt = Math.min(0.3, Math.atan2(tall * 0.42, Math.hypot(dx, dy)));
     this.listen();
-    this.warmUp();
   }
 
   /** Gets the graphics card ready for every finish, so the first change to another one does not stutter. */
@@ -138,7 +139,6 @@ export class StreetScene {
     const box = new BoxGeometry();
     for (const frame of Object.values(this.m.frames))
       samples.add(shaded(new Mesh(box, frame)), copies(box, frame, [placed([0, 0])]));
-    this.scene.environment = this.skyOnly();
     void this.renderer.compileAsync(samples, this.camera, this.scene).then(() => box.dispose());
   }
 
@@ -189,6 +189,7 @@ export class StreetScene {
   private reflect() {
     const { uniforms } = this.sky.material;
     const old = this.mirror;
+    this.scene.environment ??= this.skyOnly();
     uniforms.showSunDisc.value = false;
     const shades = this.light.castShadow;
     const at = this.camera.position.clone().setY(14);
@@ -197,7 +198,8 @@ export class StreetScene {
     this.light.castShadow = shades;
     uniforms.showSunDisc.value = true;
     this.scene.environment = this.mirror.texture;
-    old?.dispose();
+    if (old) old.dispose();
+    else this.warmUp();
   }
 
   private skyOnly(): Texture {
